@@ -1,0 +1,13 @@
+.git
+.gitignore
+bin
+build
+.idea
+.vscode
+.env
+.env.*
+*.log
+tmp
+dist
+coverage.out
+.DS_Store

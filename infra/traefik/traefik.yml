@@ -1,0 +1,49 @@
+##############################################################################
+# Traefik v3 — Static Configuration
+# All routing rules are in dynamic/routes.yml (file provider).
+##############################################################################
+
+api:
+  dashboard: true
+  insecure: true   # dashboard on :8090 — local dev only, never expose in prod
+
+entryPoints:
+  web:
+    address: ":80"
+    # Inject X-Request-Id on every incoming request if not already present
+    http:
+      middlewares:
+        - request-id@file
+
+  dashboard:
+    address: ":8090"
+
+  # Dedicated entrypoint for Prometheus metrics scraping (internal only, not exposed on host)
+  metrics:
+    address: ":8091"
+
+providers:
+  # File provider — all route/middleware/service definitions live here
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addEntryPointsLabels: true
+    addRoutersLabels: true
+    addServicesLabels: true
+
+log:
+  level: INFO
+  format: json
+
+accessLog:
+  format: json
+  fields:
+    headers:
+      defaultMode: keep
+      names:
+        X-Request-Id: keep
+        Authorization: drop     # never log auth tokens

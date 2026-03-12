@@ -1,0 +1,14 @@
+.git
+.gitignore
+.gradle
+build
+bin
+.idea
+.vscode
+.env
+.env.*
+*.log
+tmp
+out
+.DS_Store
+

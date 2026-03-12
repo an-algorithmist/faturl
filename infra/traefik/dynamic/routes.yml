@@ -1,0 +1,230 @@
+##############################################################################
+# Traefik v3 — Dynamic Configuration
+# All routers, services, and middlewares in one file for local dev clarity.
+# Priority order (highest first):
+#   1. Block /internal/*
+#   2. Redirect-service public routes
+#   3. link-service API
+#   4. analytics-service API
+#   5. Keycloak
+#   6. Frontend SPA (catch-all)
+##############################################################################
+
+http:
+
+  # ── Middlewares ─────────────────────────────────────────────────────────────
+
+  middlewares:
+
+    # Inject X-Request-Id if absent
+    request-id:
+      headers:
+        customRequestHeaders:
+          X-Request-Id: ""   # Traefik auto-fills empty string with a UUID
+
+    # CORS policy (matches spec — Section 6)
+    cors:
+      headers:
+        accessControlAllowOriginList:
+          - "http://localhost:3000"
+          - "http://localhost"
+          - "http://localhost:8088"
+        accessControlAllowMethods:
+          - "GET"
+          - "POST"
+          - "PATCH"
+          - "DELETE"
+          - "OPTIONS"
+        accessControlAllowHeaders:
+          - "Authorization"
+          - "Content-Type"
+          - "X-Request-Id"
+        accessControlMaxAge: 86400
+        addVaryHeader: true
+
+    # Block /internal/* — only reachable from within the Docker network (loopback)
+    internal-ip-allowlist:
+      ipAllowList:
+        sourceRange:
+          - "127.0.0.1/32"
+          - "::1/128"
+          - "172.16.0.0/12"   # Docker internal network range
+
+    # Rate limits (per IP)
+    rate-100rps:
+      rateLimit:
+        average: 100
+        burst: 150
+        period: 1s
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+    rate-50rps:
+      rateLimit:
+        average: 50
+        burst: 75
+        period: 1s
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+    rate-10rps:
+      rateLimit:
+        average: 10
+        burst: 20
+        period: 1s
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+  # ── Routers ──────────────────────────────────────────────────────────────────
+
+  routers:
+
+    # ── PRIORITY 100 — Block all /internal/* from external traffic ─────────────
+    block-internal:
+      rule: "PathPrefix(`/internal`)"
+      entryPoints:
+        - web
+      priority: 100
+      middlewares:
+        - internal-ip-allowlist
+      service: link-service-svc    # reaches link-service only from inside Docker network
+
+    # ── PRIORITY 90 — redirect-service: GET /preview/{code} ──────────────────
+    redirect-preview:
+      rule: "PathRegexp(`^/preview/[A-Za-z0-9]{8}$`)"
+      entryPoints:
+        - web
+      priority: 90
+      middlewares:
+        - cors
+        - rate-100rps
+      service: redirect-service-svc
+
+    # ── PRIORITY 90 — redirect-service: POST /unlock/{code} ──────────────────
+    redirect-unlock:
+      rule: "Method(`POST`) && PathRegexp(`^/unlock/[A-Za-z0-9]{8}$`)"
+      entryPoints:
+        - web
+      priority: 90
+      middlewares:
+        - cors
+        - rate-10rps
+      service: redirect-service-svc
+
+    # ── PRIORITY 80 — redirect-service: GET|HEAD /{code} (8-char alphanumeric)
+    redirect-code:
+      rule: "(Method(`GET`) || Method(`HEAD`)) && PathRegexp(`^/[A-Za-z0-9]{8}$`)"
+      entryPoints:
+        - web
+      priority: 80
+      middlewares:
+        - cors
+        - rate-100rps
+      service: redirect-service-svc
+
+    # ── PRIORITY 70 — link-service: write endpoints ───────────────────────────
+    link-service-writes:
+      rule: "PathPrefix(`/api/v1/links`) && (Method(`POST`) || Method(`PATCH`) || Method(`DELETE`))"
+      entryPoints:
+        - web
+      priority: 70
+      middlewares:
+        - cors
+        - rate-50rps
+      service: link-service-svc
+
+    # ── PRIORITY 70 — link-service: read endpoints ────────────────────────────
+    link-service-reads:
+      rule: "PathPrefix(`/api/v1/links`) && Method(`GET`)"
+      entryPoints:
+        - web
+      priority: 70
+      middlewares:
+        - cors
+        - rate-100rps
+      service: link-service-svc
+
+    # ── PRIORITY 70 — analytics-service ───────────────────────────────────────
+    analytics-service:
+      rule: "PathPrefix(`/api/v1/analytics`)"
+      entryPoints:
+        - web
+      priority: 70
+      middlewares:
+        - cors
+        - rate-100rps
+      service: analytics-service-svc
+
+    # ── PRIORITY 60 — Keycloak (OAuth + admin console — all via same origin for no redirect loop)
+    keycloak:
+      rule: "PathPrefix(`/realms`) || PathPrefix(`/resources`) || PathPrefix(`/auth`) || PathPrefix(`/admin`)"
+      entryPoints:
+        - web
+      priority: 60
+      middlewares:
+        - cors
+      service: keycloak-svc
+
+    # ── PRIORITY 50 — SPA: /app/* routes ─────────────────────────────────────
+    frontend-app:
+      rule: "PathPrefix(`/app`)"
+      entryPoints:
+        - web
+      priority: 50
+      middlewares:
+        - cors
+      service: frontend-svc
+
+    # ── PRIORITY 10 — Frontend catch-all ─────────────────────────────────────
+    frontend-catchall:
+      rule: "PathPrefix(`/`)"
+      entryPoints:
+        - web
+      priority: 10
+      middlewares:
+        - cors
+      service: frontend-svc
+
+  # ── Services ─────────────────────────────────────────────────────────────────
+
+  services:
+
+    redirect-service-svc:
+      loadBalancer:
+        servers:
+          - url: "http://redirect-service:8081"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+
+    link-service-svc:
+      loadBalancer:
+        servers:
+          - url: "http://link-service:8082"
+        healthCheck:
+          path: /actuator/health
+          interval: 10s
+          timeout: 3s
+
+    analytics-service-svc:
+      loadBalancer:
+        servers:
+          - url: "http://analytics-service:8083"
+        healthCheck:
+          path: /actuator/health
+          interval: 10s
+          timeout: 3s
+
+    keycloak-svc:
+      loadBalancer:
+        servers:
+          - url: "http://keycloak:8080"
+
+    frontend-svc:
+      loadBalancer:
+        servers:
+          - url: "http://frontend:80"

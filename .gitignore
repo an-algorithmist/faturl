@@ -1,0 +1,52 @@
+# Secrets
+.env
+.env.local
+.env.production
+.env.development
+.env.test
+.env.staging
+.env.*.local
+
+# GeoIP database (download separately — see .env.example)
+*.mmdb
+
+# ── Frontend ──────────────────────────────────────────────────────────────────
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# ── Backend: Gradle ───────────────────────────────────────────────────────────
+.gradle/
+build/
+**/bin/
+**/bin/main/
+**/bin/test/
+
+# ── JVM ───────────────────────────────────────────────────────────────────────
+*.class
+*.jar
+!*-sources.jar
+hs_err_pid*
+replay_pid*
+
+# ── Runtime / Coverage Artifacts ─────────────────────────────────────────────
+*.log
+coverage/
+*.coverprofile
+coverage.out
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# ── macOS ─────────────────────────────────────────────────────────────────────
+.DS_Store
+
+# ── Docker Compose local overrides ───────────────────────────────────────────
+docker-compose.override.yml
+
+Cursor rules and other editor-specific files
+.cursor
+.cursorrules

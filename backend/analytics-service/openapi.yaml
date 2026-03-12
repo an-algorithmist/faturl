@@ -1,0 +1,613 @@
+openapi: 3.0.3
+info:
+  title: FatURL Analytics Service API
+  version: 1.0.0
+  description: |
+    HTTP API exposed by `analytics-service` for per-link analytics reporting.
+servers:
+  - url: http://localhost:8083
+    description: Local development
+tags:
+  - name: Analytics
+  - name: Observability
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/analytics/links/{code}/summary:
+    get:
+      tags: [Analytics]
+      summary: Get summary analytics for one link
+      operationId: getSummary
+      parameters:
+        - $ref: '#/components/parameters/CodeParam'
+        - $ref: '#/components/parameters/FromParam'
+        - $ref: '#/components/parameters/ToParam'
+      responses:
+        '200':
+          description: Summary metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/analytics/links/{code}/timeseries:
+    get:
+      tags: [Analytics]
+      summary: Get timeseries analytics for one link
+      operationId: getTimeseries
+      parameters:
+        - $ref: '#/components/parameters/CodeParam'
+        - $ref: '#/components/parameters/FromParam'
+        - $ref: '#/components/parameters/ToParam'
+        - in: query
+          name: granularity
+          schema:
+            type: string
+            enum: [HOURLY, DAILY, MONTHLY]
+            default: DAILY
+      responses:
+        '200':
+          description: Timeseries metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeseriesResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/analytics/links/{code}/referrers:
+    get:
+      tags: [Analytics]
+      summary: Get referrer breakdown
+      operationId: getReferrers
+      parameters:
+        - $ref: '#/components/parameters/CodeParam'
+        - $ref: '#/components/parameters/FromParam'
+        - $ref: '#/components/parameters/ToParam'
+      responses:
+        '200':
+          description: Referrer metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferrersResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+  /api/v1/analytics/links/{code}/locations:
+    get:
+      tags: [Analytics]
+      summary: Get location breakdown
+      operationId: getLocations
+      parameters:
+        - $ref: '#/components/parameters/CodeParam'
+        - $ref: '#/components/parameters/FromParam'
+        - $ref: '#/components/parameters/ToParam'
+      responses:
+        '200':
+          description: Country/city metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+  /api/v1/analytics/links/{code}/devices:
+    get:
+      tags: [Analytics]
+      summary: Get device/browser/os breakdown
+      operationId: getDevices
+      parameters:
+        - $ref: '#/components/parameters/CodeParam'
+        - $ref: '#/components/parameters/FromParam'
+        - $ref: '#/components/parameters/ToParam'
+      responses:
+        '200':
+          description: Device metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DevicesResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+  /api/v1/analytics/links/{code}/utm:
+    get:
+      tags: [Analytics]
+      summary: Get UTM campaign breakdown
+      operationId: getUTM
+      parameters:
+        - $ref: '#/components/parameters/CodeParam'
+        - $ref: '#/components/parameters/FromParam'
+        - $ref: '#/components/parameters/ToParam'
+      responses:
+        '200':
+          description: UTM metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UTMResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+  /api/v1/analytics/batch/clicks:
+    get:
+      tags: [Analytics]
+      summary: Get total clicks for multiple owned links
+      description: Comma-separated `codes` query param, minimum 1 and maximum 100.
+      operationId: getBatchClicks
+      parameters:
+        - in: query
+          name: codes
+          required: true
+          schema:
+            type: string
+          example: aB3xYz9k,cD4wEf2j
+      responses:
+        '200':
+          description: Batch click totals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchClicksResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /actuator/health:
+    get:
+      tags: [Observability]
+      summary: Health endpoint
+      operationId: actuatorHealth
+      security: []
+      responses:
+        '200':
+          description: Spring Boot health response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /actuator/info:
+    get:
+      tags: [Observability]
+      summary: Build/application info
+      operationId: actuatorInfo
+      responses:
+        '200':
+          description: Actuator info response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /actuator/prometheus:
+    get:
+      tags: [Observability]
+      summary: Prometheus metrics endpoint
+      operationId: actuatorPrometheus
+      responses:
+        '200':
+          description: Prometheus exposition format
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    CodeParam:
+      in: path
+      name: code
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 8
+    FromParam:
+      in: query
+      name: from
+      required: true
+      schema:
+        type: string
+        format: date-time
+    ToParam:
+      in: query
+      name: to
+      required: true
+      schema:
+        type: string
+        format: date-time
+  responses:
+    BadRequestError:
+      description: Invalid query inputs
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnauthorizedError:
+      description: Authentication failed or missing token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: User does not own link or link is binned
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: Link not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, status, path, timestamp]
+      properties:
+        error:
+          type: string
+        status:
+          type: integer
+        path:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          nullable: true
+    SummaryPeriod:
+      type: object
+      required: [from, to]
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+    TopReferrerItem:
+      type: object
+      required: [referrer, clicks]
+      properties:
+        referrer:
+          type: string
+        clicks:
+          type: integer
+          format: int64
+    TopCountryItem:
+      type: object
+      required: [country, clicks]
+      properties:
+        country:
+          type: string
+        clicks:
+          type: integer
+          format: int64
+    TopDeviceItem:
+      type: object
+      required: [device_type, clicks]
+      properties:
+        device_type:
+          type: string
+        clicks:
+          type: integer
+          format: int64
+    SummaryResponse:
+      type: object
+      required: [code, period, total_clicks, unique_clicks, top_referrers, top_countries, top_devices]
+      properties:
+        code:
+          type: string
+        period:
+          $ref: '#/components/schemas/SummaryPeriod'
+        total_clicks:
+          type: integer
+          format: int64
+        unique_clicks:
+          type: integer
+          format: int64
+        top_referrers:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopReferrerItem'
+        top_countries:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopCountryItem'
+        top_devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopDeviceItem'
+    TimestampBucket:
+      type: object
+      required: [bucket, total_clicks, unique_clicks]
+      properties:
+        bucket:
+          type: string
+          format: date-time
+        total_clicks:
+          type: integer
+          format: int64
+        unique_clicks:
+          type: integer
+          format: int64
+    TimeseriesResponse:
+      type: object
+      required: [code, granularity, from, to, data]
+      properties:
+        code:
+          type: string
+        granularity:
+          type: string
+          enum: [HOURLY, DAILY, MONTHLY]
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimestampBucket'
+    ReferrerRow:
+      type: object
+      required: [referrer, total_clicks, unique_clicks]
+      properties:
+        referrer:
+          type: string
+        total_clicks:
+          type: integer
+          format: int64
+        unique_clicks:
+          type: integer
+          format: int64
+    ReferrersResponse:
+      type: object
+      required: [code, from, to, referrers]
+      properties:
+        code:
+          type: string
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        referrers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReferrerRow'
+    CityRow:
+      type: object
+      required: [city, clicks]
+      properties:
+        city:
+          type: string
+        clicks:
+          type: integer
+          format: int64
+    CountryRow:
+      type: object
+      required: [country, total_clicks, cities]
+      properties:
+        country:
+          type: string
+        total_clicks:
+          type: integer
+          format: int64
+        cities:
+          type: array
+          items:
+            $ref: '#/components/schemas/CityRow'
+    LocationsResponse:
+      type: object
+      required: [code, from, to, countries]
+      properties:
+        code:
+          type: string
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        countries:
+          type: array
+          items:
+            $ref: '#/components/schemas/CountryRow'
+    DeviceTypeRow:
+      type: object
+      required: [device_type, clicks]
+      properties:
+        device_type:
+          type: string
+        clicks:
+          type: integer
+          format: int64
+    BrowserRow:
+      type: object
+      required: [browser, clicks]
+      properties:
+        browser:
+          type: string
+        clicks:
+          type: integer
+          format: int64
+    OsRow:
+      type: object
+      required: [os, clicks]
+      properties:
+        os:
+          type: string
+        clicks:
+          type: integer
+          format: int64
+    DevicesResponse:
+      type: object
+      required: [code, from, to, device_types, browsers, operating_systems]
+      properties:
+        code:
+          type: string
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        device_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceTypeRow'
+        browsers:
+          type: array
+          items:
+            $ref: '#/components/schemas/BrowserRow'
+        operating_systems:
+          type: array
+          items:
+            $ref: '#/components/schemas/OsRow'
+    UTMRow:
+      type: object
+      required: [utm_source, utm_medium, utm_campaign, total_clicks, unique_clicks]
+      properties:
+        utm_source:
+          type: string
+          nullable: true
+        utm_medium:
+          type: string
+          nullable: true
+        utm_campaign:
+          type: string
+          nullable: true
+        total_clicks:
+          type: integer
+          format: int64
+        unique_clicks:
+          type: integer
+          format: int64
+    UTMResponse:
+      type: object
+      required: [code, from, to, campaigns]
+      properties:
+        code:
+          type: string
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        campaigns:
+          type: array
+          items:
+            $ref: '#/components/schemas/UTMRow'
+    ClickCountEntry:
+      type: object
+      required: [total]
+      properties:
+        total:
+          type: integer
+          format: int64
+    BatchClicksResponse:
+      type: object
+      required: [click_counts]
+      properties:
+        click_counts:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ClickCountEntry'
+x-outbound-apis:
+  summary: Outbound dependencies called by analytics-service
+  integrations:
+    - type: postgresql-timescaledb
+      usage: Stores click events, link ownership projection, pre-aggregated totals, and purge queue
+      operations:
+        - Aggregate analytics SQL queries over click_events
+        - Upsert into link_click_totals
+        - Batch delete click_events by code from purge queue
+      sources:
+        - src/main/kotlin/com/faturl/analyticsservice/repository/ClickEventRepository.kt
+        - src/main/resources/db/migration/V001__create_schema.sql
+    - type: kafka
+      usage: Consumes link clicked/lifecycle events and sends failed records to DLQ
+      topics:
+        - link.clicked (consumer)
+        - link.lifecycle (consumer)
+        - link.clicked.dlq / link.lifecycle.dlq (error handler DLQ)
+      sources:
+        - src/main/kotlin/com/faturl/analyticsservice/kafka/ClickEventConsumer.kt
+        - src/main/kotlin/com/faturl/analyticsservice/kafka/LifecycleEventConsumer.kt
+        - src/main/kotlin/com/faturl/analyticsservice/config/KafkaConfig.kt
+    - type: http
+      usage: Ownership fallback/bootstrap calls to link-service
+      endpoints:
+        - GET /api/v1/links/{code} (Authorization: Bearer ...)
+        - GET /internal/links/owners?page=&size=1000 (X-Internal-Secret)
+      source: src/main/kotlin/com/faturl/analyticsservice/client/LinkServiceClient.kt
+    - type: oauth2-jwt-metadata
+      usage: JWT validation metadata retrieval
+      endpoints:
+        - KEYCLOAK_JWKS_URI
+        - KEYCLOAK_ISSUER_URI
+      source: src/main/resources/application.yml

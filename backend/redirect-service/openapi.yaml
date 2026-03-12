@@ -1,0 +1,319 @@
+openapi: 3.0.3
+info:
+  title: FatURL Redirect Service API
+  version: 1.0.0
+  description: |
+    HTTP API exposed by `redirect-service` for resolving short codes, previewing links,
+    unlocking password-protected links, and service observability.
+
+    This spec is based on the current Go implementation in `backend/redirect-service`.
+servers:
+  - url: http://localhost:8081
+    description: Direct service access (local dev)
+tags:
+  - name: Redirect
+  - name: Observability
+paths:
+  /{code}:
+    get:
+      tags:
+        - Redirect
+      summary: Resolve short code and redirect
+      description: |
+        Resolves the short code and returns HTTP 302 to either:
+        - destination URL (normal links), or
+        - `/app/unlock/{code}` for password-protected links.
+      operationId: redirectByCode
+      parameters:
+        - $ref: '#/components/parameters/CodeParam'
+      responses:
+        '302':
+          description: Redirect (destination URL or unlock page)
+          headers:
+            Location:
+              description: Redirect target URL.
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Found
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '410':
+          $ref: '#/components/responses/ExpiredError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /preview/{code}:
+    get:
+      tags:
+        - Redirect
+      summary: Preview short link metadata
+      description: |
+        Returns link preview metadata without redirecting and without incrementing click count.
+        For password-protected links, `destination_url` is null.
+      operationId: previewByCode
+      parameters:
+        - $ref: '#/components/parameters/CodeParam'
+      responses:
+        '200':
+          description: Preview response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewResponse'
+              examples:
+                public:
+                  value:
+                    code: abc12345
+                    destination_url: https://example.com/some/path
+                    is_password_protected: false
+                    created_at: '2026-03-01T12:00:00Z'
+                protected:
+                  value:
+                    code: abc12345
+                    destination_url: null
+                    is_password_protected: true
+                    created_at: '2026-03-01T12:00:00Z'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '410':
+          $ref: '#/components/responses/ExpiredError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /unlock/{code}:
+    post:
+      tags:
+        - Redirect
+      summary: Unlock password-protected link
+      description: |
+        Verifies password for a protected link and returns the destination URL.
+        On success, click count is incremented and click event is emitted asynchronously.
+      operationId: unlockByCode
+      parameters:
+        - $ref: '#/components/parameters/CodeParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnlockRequest'
+            example:
+              password: user-supplied-password
+      responses:
+        '200':
+          description: Password accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnlockResponse'
+              example:
+                redirect_url: https://example.com/secret
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/InvalidPasswordError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '410':
+          $ref: '#/components/responses/ExpiredError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /health:
+    get:
+      tags:
+        - Observability
+      summary: Service health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                db: connected
+                uptime: 1234
+                version: dev
+  /metrics:
+    get:
+      tags:
+        - Observability
+      summary: Prometheus metrics endpoint
+      operationId: prometheusMetrics
+      responses:
+        '200':
+          description: Prometheus metrics exposition
+          content:
+            text/plain:
+              schema:
+                type: string
+components:
+  parameters:
+    CodeParam:
+      name: code
+      in: path
+      required: true
+      description: 8-character alphanumeric short code (`[A-Za-z0-9]{8}`).
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 8
+        pattern: ^[A-Za-z0-9]{8}$
+  responses:
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: validation_failed
+            message: Missing or malformed password field.
+    InvalidPasswordError:
+      description: Invalid password
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: invalid_password
+            message: The password is incorrect.
+    NotFoundError:
+      description: Code does not exist or link is disabled
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: not_found
+            message: This short link does not exist or has been disabled.
+    ExpiredError:
+      description: Link expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: expired
+            message: This short link has expired.
+    TooManyRequestsError:
+      description: Rate limited
+      headers:
+        Retry-After:
+          schema:
+            type: string
+            example: '60'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: too_many_requests
+            message: Too many requests. Try again later.
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: internal_server_error
+            message: An unexpected error occurred.
+  schemas:
+    UnlockRequest:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string
+          minLength: 1
+    UnlockResponse:
+      type: object
+      required:
+        - redirect_url
+      properties:
+        redirect_url:
+          type: string
+          format: uri
+    PreviewResponse:
+      type: object
+      required:
+        - code
+        - destination_url
+        - is_password_protected
+        - created_at
+      properties:
+        code:
+          type: string
+        destination_url:
+          type: string
+          format: uri
+          nullable: true
+        is_password_protected:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - db
+        - uptime
+        - version
+      properties:
+        status:
+          type: string
+          example: ok
+        db:
+          type: string
+          enum:
+            - connected
+            - disconnected
+        uptime:
+          type: integer
+          format: int64
+        version:
+          type: string
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+x-outbound-apis:
+  summary: Outbound integrations called by redirect-service
+  integrations:
+    - type: postgresql
+      usage: Link lookup fallback on cache miss (read-only)
+      operation: SELECT FROM links WHERE code = $1 AND deleted_at IS NULL LIMIT 1
+      source: internal/repository/postgres/link.go
+    - type: redis
+      usage: Cache + counters + brute-force guard
+      operations:
+        - HGETALL link:{code}
+        - HSET + EXPIRE link:{code}
+        - INCR clicks:{code}
+        - GET/INCR/EXPIRE unlock_failures:{code}
+      source: internal/service/redirect.go
+    - type: kafka
+      usage: Async click event publishing
+      topic: link.clicked
+      operation: produce click event (with ring-buffer fallback + drain loop)
+      source: internal/events/producer/kafka.go

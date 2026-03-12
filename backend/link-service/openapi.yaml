@@ -1,0 +1,579 @@
+openapi: 3.0.3
+info:
+  title: FatURL Link Service API
+  version: 1.0.0
+  description: |
+    HTTP API exposed by `link-service` for link CRUD/lifecycle management,
+    internal owner lookups, and observability endpoints.
+servers:
+  - url: http://localhost:8082
+    description: Local development
+tags:
+  - name: Links
+  - name: Internal
+  - name: Observability
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/links:
+    post:
+      tags: [Links]
+      summary: Create short link
+      operationId: createLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLinkRequest'
+      responses:
+        '201':
+          description: Created new link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '200':
+          description: Dedup hit, existing link returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '429':
+          $ref: '#/components/responses/TooManyRequestsError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Links]
+      summary: List links for authenticated user
+      operationId: listLinks
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+          description: Search text against long_url/code.
+        - in: query
+          name: tag
+          schema:
+            type: array
+            items: { type: string }
+          style: form
+          explode: true
+          description: Repeatable tag filter.
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, disabled, expired, deleted, all]
+            default: active
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: size
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [created_at, updated_at]
+            default: created_at
+        - in: query
+          name: order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Paginated links
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedLinkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/links/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CodeParam'
+    get:
+      tags: [Links]
+      summary: Get one link by code
+      operationId: getLink
+      responses:
+        '200':
+          description: Link found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+    patch:
+      tags: [Links]
+      summary: Partially update a link
+      description: |
+        Supported fields: `long_url`, `expires_at`, `max_clicks`, `password`, `is_active`, `tags`.
+        `null` removes constraints for `expires_at`, `max_clicks`, and `password`.
+      operationId: patchLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchLinkRequest'
+      responses:
+        '200':
+          description: Link updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+    delete:
+      tags: [Links]
+      summary: Soft-delete (bin) a link
+      operationId: deleteLink
+      responses:
+        '204':
+          description: Soft-deleted (idempotent if already in bin)
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+  /api/v1/links/{code}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CodeParam'
+    post:
+      tags: [Links]
+      summary: Restore binned link
+      operationId: restoreLink
+      responses:
+        '200':
+          description: Restored link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+  /api/v1/links/{code}/permanent:
+    parameters:
+      - $ref: '#/components/parameters/CodeParam'
+    delete:
+      tags: [Links]
+      summary: Permanently delete a binned link
+      operationId: permanentDeleteLink
+      responses:
+        '204':
+          description: Permanently deleted
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+  /api/v1/links/bin:
+    delete:
+      tags: [Links]
+      summary: Empty bin in batches
+      operationId: emptyBin
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        '200':
+          description: Bin purge result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyBinResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /internal/links/owners:
+    get:
+      tags: [Internal]
+      summary: List active link owners (internal bootstrap API)
+      operationId: listInternalOwners
+      security:
+        - internalSecret: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: size
+          schema:
+            type: integer
+            default: 1000
+      responses:
+        '200':
+          description: Paginated active code-owner mappings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedInternalOwnerResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /actuator/health:
+    get:
+      tags: [Observability]
+      summary: Health endpoint
+      operationId: actuatorHealth
+      security: []
+      responses:
+        '200':
+          description: Actuator health payload
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /actuator/prometheus:
+    get:
+      tags: [Observability]
+      summary: Prometheus metrics
+      operationId: actuatorPrometheus
+      responses:
+        '200':
+          description: Prometheus exposition format
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalSecret:
+      type: apiKey
+      in: header
+      name: X-Internal-Secret
+  parameters:
+    CodeParam:
+      in: path
+      name: code
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 8
+      description: Snowflake-generated short code.
+  responses:
+    BadRequestError:
+      description: Invalid request or validation failure
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnauthorizedError:
+      description: Missing/invalid authentication or internal secret
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: Authenticated but not allowed to access resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ConflictError:
+      description: Request conflicts with existing state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntityError:
+      description: Business-rule violation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequestsError:
+      description: Rate limited
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailableError:
+      description: Dependency unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    CreateLinkRequest:
+      type: object
+      required: [long_url]
+      properties:
+        long_url:
+          type: string
+          format: uri
+          pattern: '^https?://.*'
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_clicks:
+          type: integer
+          minimum: 1
+          nullable: true
+        password:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 50
+        is_active:
+          type: boolean
+          default: true
+    PatchLinkRequest:
+      type: object
+      additionalProperties: true
+      properties:
+        long_url:
+          type: string
+          format: uri
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_clicks:
+          type: integer
+          minimum: 1
+          nullable: true
+        password:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+    LinkResponse:
+      type: object
+      required:
+        [id, code, short_url, long_url, is_active, is_password_protected, tags, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        short_url:
+          type: string
+          format: uri
+        long_url:
+          type: string
+          format: uri
+        is_active:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_clicks:
+          type: integer
+          nullable: true
+        is_password_protected:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        auto_purge_at:
+          type: string
+          format: date-time
+          nullable: true
+    PagedLinkResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkResponse'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+    InternalLinkOwnerDto:
+      type: object
+      required: [code, user_id, created_at]
+      properties:
+        code:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+    PagedInternalOwnerResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/InternalLinkOwnerDto'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+    PaginationMeta:
+      type: object
+      required: [page, size, total_items, total_pages]
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        total_items:
+          type: integer
+          format: int64
+        total_pages:
+          type: integer
+    EmptyBinResponse:
+      type: object
+      required: [purged_count, remaining_count]
+      properties:
+        purged_count:
+          type: integer
+        remaining_count:
+          type: integer
+          format: int64
+    ErrorResponse:
+      type: object
+      required: [error, message, status, path, timestamp]
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        status:
+          type: integer
+        path:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          nullable: true
+        details:
+          type: object
+          additionalProperties: true
+          nullable: true
+x-outbound-apis:
+  summary: Outbound APIs/dependencies invoked by link-service
+  integrations:
+    - type: postgresql
+      usage: Primary transactional store for links/link_tags/outbox (JPA repositories + Flyway)
+      operations:
+        - Link CRUD/listing queries
+        - Outbox polling (FOR UPDATE SKIP LOCKED)
+        - Auto-purge batch selection (FOR UPDATE SKIP LOCKED)
+      sources:
+        - src/main/kotlin/com/faturl/linkservice/repository/LinkRepository.kt
+        - src/main/kotlin/com/faturl/linkservice/repository/OutboxRepository.kt
+        - src/main/resources/db/migration/V001__create_schema.sql
+    - type: redis
+      usage: Cache warming/eviction, clicks counter, and create-rate limiting
+      operations:
+        - HSET/EXPIRE link:{code}
+        - DEL link:{code}
+        - GET/SET/DEL/INCR clicks:{code}
+        - INCR/EXPIRE ratelimit:create:{userId}
+      source: src/main/kotlin/com/faturl/linkservice/redis/RedisService.kt
+    - type: kafka
+      usage: Async event publish from transactional outbox poller
+      topics:
+        - link.lifecycle
+        - link.updated
+      source: src/main/kotlin/com/faturl/linkservice/kafka/OutboxKafkaPublisher.kt
+    - type: http
+      usage: JWT verification metadata retrieval via OAuth2 resource server
+      endpoints:
+        - KEYCLOAK_JWKS_URI
+        - KEYCLOAK_ISSUER_URI
+      source: src/main/resources/application.yml

@@ -1,0 +1,417 @@
+##############################################################################
+# FatURL — Local Development Stack
+# 10 containers as specified in the architecture (section 7).
+#
+# Usage:
+#   cp .env.example .env        # fill in secrets
+#   docker compose up -d        # start everything
+#   docker compose logs -f      # tail logs
+#   docker compose down -v      # teardown + remove volumes
+##############################################################################
+
+name: faturl
+
+services:
+
+  # ── Traefik (API Gateway + Reverse Proxy) ──────────────────────────────────
+  traefik:
+    image: traefik:v3.3
+    container_name: faturl-traefik
+    restart: unless-stopped
+    ports:
+      - "8088:80"       # HTTP entrypoint (host 8088; host 80 already in use)
+      - "8090:8090"     # Traefik dashboard (local only)
+    volumes:
+      - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/dynamic:/etc/traefik/dynamic:ro
+    networks:
+      - faturl-net
+    depends_on:
+      - redirect-service
+      - link-service
+      - analytics-service
+
+  # ── PostgreSQL (link-service DB + Keycloak DB) ─────────────────────────────
+  postgresql:
+    image: postgres:16-alpine
+    container_name: faturl-postgresql
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      LINK_DB_USER: ${LINK_DB_USER:-link_user}
+      LINK_DB_PASSWORD: ${LINK_DB_PASSWORD}
+      REDIRECT_DB_USER: ${REDIRECT_DB_USER:-redirect_user}
+      REDIRECT_DB_PASSWORD: ${REDIRECT_DB_PASSWORD}
+      KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:-keycloak_user}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5434:5432"   # host 5434 to avoid conflict with local PostgreSQL on 5432
+    networks:
+      - faturl-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── TimescaleDB (analytics-service DB) ────────────────────────────────────
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: faturl-timescaledb
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${TIMESCALE_USER:-tsdb_user}
+      POSTGRES_PASSWORD: ${TIMESCALE_PASSWORD}
+      POSTGRES_DB: analytics_db
+    volumes:
+      - timescaledb_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks:
+      - faturl-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TIMESCALE_USER:-tsdb_user} -d analytics_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis (cache + counters + rate limiting) ───────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: faturl-redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 2gb
+      --maxmemory-policy volatile-lru
+      --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6380:6379"   # host 6380 to avoid conflict with local Redis on 6379
+    networks:
+      - faturl-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Kafka (KRaft mode — no ZooKeeper) ─────────────────────────────────────
+  # Uses official Apache Kafka image; Bitnami Kafka image is no longer available on Docker Hub.
+  kafka:
+    image: apache/kafka:latest
+    container_name: faturl-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_SEGMENT_BYTES: 1073741824
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka_data:/var/lib/kafka
+    ports:
+      - "9092:9092"
+    networks:
+      - faturl-net
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ── Kafka topic initialiser (runs once then exits) ─────────────────────────
+  kafka-init:
+    image: apache/kafka:latest
+    container_name: faturl-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./infra/kafka/create-topics.sh:/create-topics.sh:ro
+    entrypoint: ["/bin/bash", "-c", "export PATH=/opt/kafka/bin:$PATH && /create-topics.sh"]
+    networks:
+      - faturl-net
+
+  # ── Keycloak (Identity Provider — Auth Code + PKCE) ───────────────────────
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: faturl-keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgresql:5432/keycloak_db
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:-keycloak_user}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: 8088
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_LOG_LEVEL: INFO
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "8080:8080"
+    networks:
+      - faturl-net
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ': > /dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  # ── redirect-service (Go) ──────────────────────────────────────────────────
+  redirect-service:
+    build:
+      context: ./backend/redirect-service
+      dockerfile: Dockerfile
+    image: faturl/redirect-service:local
+    container_name: faturl-redirect
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: 8081
+      LINKS_DB_URL: postgres://${LINK_DB_USER:-link_user}:${LINK_DB_PASSWORD}@postgresql:5432/link_db?sslmode=disable
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      BASE_URL: http://localhost
+      UNLOCK_PAGE_BASE_URL: http://localhost/app/unlock
+      LOG_LEVEL: info
+    networks:
+      - faturl-net
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  # ── link-service (Kotlin / Spring Boot) ───────────────────────────────────
+  link-service:
+    build:
+      context: ./backend/link-service
+      dockerfile: Dockerfile
+    image: faturl/link-service:local
+    container_name: faturl-link
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgresql:5432/link_db?stringtype=unspecified
+      DATABASE_USER: ${LINK_DB_USER:-link_user}
+      DATABASE_PASSWORD: ${LINK_DB_PASSWORD}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/faturl/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER_URI: http://localhost:8088/realms/faturl
+      SNOWFLAKE_MACHINE_ID: 0
+      SNOWFLAKE_SECRET_KEY: ${SNOWFLAKE_SECRET_KEY}
+      INTERNAL_SHARED_SECRET: ${INTERNAL_SHARED_SECRET}
+      BASE_URL: http://localhost:8088
+      SHORT_URL_BASE: http://localhost:8088
+      PORT: 8082
+    networks:
+      - faturl-net
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── analytics-service (Kotlin / Spring Boot) ──────────────────────────────
+  analytics-service:
+    build:
+      context: ./backend/analytics-service
+      dockerfile: Dockerfile
+    image: faturl/analytics-service:local
+    container_name: faturl-analytics
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://timescaledb:5432/analytics_db
+      DATABASE_USER: ${TIMESCALE_USER:-tsdb_user}
+      DATABASE_PASSWORD: ${TIMESCALE_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_CONSUMER_GROUP_ID: analytics-service
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/faturl/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER_URI: http://localhost:8088/realms/faturl
+      INTERNAL_SECRET: ${INTERNAL_SHARED_SECRET}
+      LINK_SERVICE_BASE_URL: http://link-service:8082
+      GEOIP_DATABASE_PATH: classpath:GeoLite2-City.mmdb
+      PORT: 8083
+    networks:
+      - faturl-net
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── Frontend (Vite → Nginx) ────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8088}
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8088}
+        VITE_KEYCLOAK_REALM: ${VITE_KEYCLOAK_REALM:-faturl}
+        VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:-faturl-spa}
+    image: faturl/frontend:local
+    container_name: faturl-frontend
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    networks:
+      - faturl-net
+
+  # ── Observability (opt-in via --profile observability) ─────────────────────
+
+  # Prometheus — scrapes /metrics from all backend services + Traefik
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: faturl-prometheus
+    restart: unless-stopped
+    profiles: [observability]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-lifecycle"
+    ports:
+      - "9090:9090"
+    networks:
+      - faturl-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/healthy || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Loki — log aggregation backend (queried via Grafana)
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: faturl-loki
+    restart: unless-stopped
+    profiles: [observability]
+    volumes:
+      - ./infra/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "3100:3100"
+    networks:
+      - faturl-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3100/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Promtail — discovers Docker containers and ships logs to Loki
+  promtail:
+    image: grafana/promtail:3.4.2
+    container_name: faturl-promtail
+    restart: unless-stopped
+    profiles: [observability]
+    volumes:
+      - ./infra/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - faturl-net
+    depends_on:
+      loki:
+        condition: service_healthy
+
+  # Grafana — dashboards for metrics (Prometheus) and logs (Loki)
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: faturl-grafana
+    restart: unless-stopped
+    profiles: [observability]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - faturl-net
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+# ── Networks ──────────────────────────────────────────────────────────────────
+networks:
+  faturl-net:
+    driver: bridge
+
+# ── Volumes ───────────────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+  timescaledb_data:
+  redis_data:
+  kafka_data:
+  prometheus_data:
+  loki_data:
+  grafana_data:

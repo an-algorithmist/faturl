@@ -1,0 +1,39 @@
+spring:
+  datasource:
+    url: ${TEST_DATABASE_URL:jdbc:postgresql://localhost:5432/linktest}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      url: ${TEST_REDIS_URL:redis://localhost:6379}
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:9999/jwks  # Overridden in tests with MockMvc
+
+  kafka:
+    bootstrap-servers: ${TEST_KAFKA_SERVERS:localhost:9092}
+
+app:
+  base-url: http://localhost:8082
+  internal-secret: test-internal-secret
+  snowflake:
+    machine-id: 0
+    secret-key: 1a2b3c4d5e6f7a8b
+
+logging:
+  level:
+    com.faturl.linkservice: DEBUG

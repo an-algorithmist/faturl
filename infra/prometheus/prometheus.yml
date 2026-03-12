@@ -1,0 +1,39 @@
+# Prometheus scrape configuration for FatURL
+# Scrapes metrics from all backend services and Traefik.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # ── redirect-service (Go) ──────────────────────────────────────────────────
+  - job_name: "redirect-service"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["redirect-service:8081"]
+        labels:
+          service: redirect-service
+
+  # ── link-service (Kotlin / Spring Boot) ────────────────────────────────────
+  - job_name: "link-service"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["link-service:8082"]
+        labels:
+          service: link-service
+
+  # ── analytics-service (Kotlin / Spring Boot) ──────────────────────────────
+  - job_name: "analytics-service"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["analytics-service:8083"]
+        labels:
+          service: analytics-service
+
+  # ── Traefik ────────────────────────────────────────────────────────────────
+  - job_name: "traefik"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["traefik:8091"]
+        labels:
+          service: traefik
