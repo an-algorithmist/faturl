@@ -32,6 +32,7 @@ import com.faturl.analyticsservice.repository.ClickEventRepository
 import com.faturl.analyticsservice.repository.LinkClickTotalRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import java.time.ZoneOffset
 import java.util.UUID
 
 @Service
@@ -81,7 +82,7 @@ class AnalyticsServiceImpl(
             code, query.from, query.to, query.intervalExpression
         ).map { p ->
             TimestampBucket(
-                bucket = p.getBucket(),
+                bucket = p.getBucket().atOffset(ZoneOffset.UTC),
                 totalClicks = p.getTotalClicks(),
                 uniqueClicks = p.getUniqueClicks()
             )

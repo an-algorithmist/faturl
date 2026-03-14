@@ -63,6 +63,7 @@ app:
       lifecycle: ${KAFKA_TOPIC_LIFECYCLE:link.lifecycle}
   scheduler:
     purge-delay-ms: ${PURGE_SCHEDULER_DELAY_MS:10000}
+    owners-reconcile-delay-ms: ${OWNERS_RECONCILE_DELAY_MS:300000}
 
 management:
   endpoints:

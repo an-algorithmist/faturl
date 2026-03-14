@@ -50,10 +50,11 @@ paths:
         - $ref: '#/components/parameters/ToParam'
         - in: query
           name: granularity
+          description: "Case-insensitive. Accepted values: hourly, daily, monthly."
           schema:
             type: string
-            enum: [HOURLY, DAILY, MONTHLY]
-            default: DAILY
+            enum: [hourly, daily, monthly]
+            default: daily
       responses:
         '200':
           description: Timeseries metrics
@@ -255,14 +256,14 @@ components:
       required: true
       schema:
         type: string
-        format: date-time
+        format: date
     ToParam:
       in: query
       name: to
       required: true
       schema:
         type: string
-        format: date-time
+        format: date
   responses:
     BadRequestError:
       description: Invalid query inputs

@@ -63,7 +63,14 @@ class LifecycleEventConsumer(
     private fun handleBinned(event: LifecycleEvent) {
         val updated = linkOwnerRepository.markBinned(event.code, event.occurredAt)
         if (updated == 0) {
-            log.info("lifecycle.binned.not_found code={}", event.code)
+            // Heal projection gap when CREATED was missed by upserting binned state directly.
+            linkOwnerRepository.upsertOwnerState(
+                code = event.code,
+                userId = event.userId,
+                createdAt = event.createdAt ?: event.occurredAt,
+                deletedAt = event.occurredAt
+            )
+            log.info("lifecycle.binned.upserted code={}", event.code)
         } else {
             log.info("lifecycle.binned code={}", event.code)
         }
@@ -72,7 +79,14 @@ class LifecycleEventConsumer(
     private fun handleRestored(event: LifecycleEvent) {
         val updated = linkOwnerRepository.markRestored(event.code)
         if (updated == 0) {
-            log.info("lifecycle.restored.not_found code={}", event.code)
+            // Heal projection gap when CREATED was missed by upserting active state directly.
+            linkOwnerRepository.upsertOwnerState(
+                code = event.code,
+                userId = event.userId,
+                createdAt = event.createdAt ?: event.occurredAt,
+                deletedAt = null
+            )
+            log.info("lifecycle.restored.upserted code={}", event.code)
         } else {
             log.info("lifecycle.restored code={}", event.code)
         }

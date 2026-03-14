@@ -55,11 +55,11 @@ class AnalyticsController(private val analyticsService: AnalyticsService) {
         @PathVariable code: String,
         @RequestParam from: LocalDate,
         @RequestParam to: LocalDate,
-        @RequestParam(defaultValue = "DAILY") granularity: Granularity,
+        @RequestParam(defaultValue = "daily") granularity: String,
         @AuthenticationPrincipal jwt: Jwt,
         @RequestHeader(HttpHeaders.AUTHORIZATION) authorization: String
     ): ResponseEntity<TimeseriesResponse> {
-        val query = buildRangeQuery(from.toStartOfDay(), to.toEndOfDay(), granularity)
+        val query = buildRangeQuery(from.toStartOfDay(), to.toEndOfDay(), parseGranularity(granularity))
         val result = analyticsService.getTimeseries(code, query, extractUserId(jwt), authorization)
         return ResponseEntity.ok(result)
     }
@@ -139,6 +139,13 @@ class AnalyticsController(private val analyticsService: AnalyticsService) {
             throw ValidationException("'from' must be before 'to'")
         }
         return AnalyticsRangeQuery(from = from, to = to, granularity = granularity ?: Granularity.DAILY)
+    }
+
+    private fun parseGranularity(value: String): Granularity {
+        return runCatching { Granularity.valueOf(value.uppercase()) }
+            .getOrElse {
+                throw ValidationException("granularity must be one of: hourly, daily, monthly")
+            }
     }
 
     private fun LocalDate.toStartOfDay(): OffsetDateTime = atStartOfDay().atOffset(ZoneOffset.UTC)

@@ -11,6 +11,7 @@ import com.faturl.analyticsservice.service.OwnershipValidator
 import org.slf4j.LoggerFactory
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
+import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
 @Component
@@ -23,6 +24,15 @@ class BootstrapRunner(private val ownershipValidator: OwnershipValidator) : Appl
             ownershipValidator.bootstrapIfEmpty()
         }.onFailure { ex ->
             log.warn("bootstrap.failed error={}", ex.message)
+        }
+    }
+
+    @Scheduled(fixedDelayString = "\${app.scheduler.owners-reconcile-delay-ms:300000}")
+    fun reconcileOwners() {
+        runCatching {
+            ownershipValidator.reconcileOwnersSnapshot()
+        }.onFailure { ex ->
+            log.warn("owners.reconcile.failed error={}", ex.message)
         }
     }
 }

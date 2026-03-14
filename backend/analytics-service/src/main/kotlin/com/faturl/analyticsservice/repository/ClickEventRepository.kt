@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -20,8 +21,8 @@ interface ClickEventRepository : JpaRepository<ClickEventEntity, UUID> {
     // ── Summary ─────────────────────────────────────────────────────────────
 
     @Query("""
-        SELECT COUNT(*) AS total_clicks,
-               COUNT(DISTINCT visitor_hash) AS unique_clicks
+        SELECT COUNT(*) AS "totalClicks",
+               COUNT(DISTINCT visitor_hash) AS "uniqueClicks"
         FROM click_events
         WHERE code = :code AND clicked_at BETWEEN :from AND :to
     """, nativeQuery = true)
@@ -56,7 +57,7 @@ interface ClickEventRepository : JpaRepository<ClickEventEntity, UUID> {
     ): List<CountryProjection>
 
     @Query("""
-        SELECT COALESCE(device_type, 'Unknown') AS device_type, COUNT(*) AS clicks
+        SELECT COALESCE(device_type, 'Unknown') AS "deviceType", COUNT(*) AS clicks
         FROM click_events
         WHERE code = :code AND clicked_at BETWEEN :from AND :to
         GROUP BY device_type ORDER BY clicks DESC
@@ -70,9 +71,9 @@ interface ClickEventRepository : JpaRepository<ClickEventEntity, UUID> {
     // ── Timeseries ────────────────────────────────────────────────────────────
 
     @Query("""
-        SELECT time_bucket(:interval::INTERVAL, clicked_at) AS bucket,
-               COUNT(*) AS total_clicks,
-               COUNT(DISTINCT visitor_hash) AS unique_clicks
+        SELECT time_bucket(CAST(:interval AS INTERVAL), clicked_at) AS bucket,
+               COUNT(*) AS "totalClicks",
+               COUNT(DISTINCT visitor_hash) AS "uniqueClicks"
         FROM click_events
         WHERE code = :code AND clicked_at BETWEEN :from AND :to
         GROUP BY bucket ORDER BY bucket
@@ -88,11 +89,11 @@ interface ClickEventRepository : JpaRepository<ClickEventEntity, UUID> {
 
     @Query("""
         SELECT COALESCE(referrer, 'direct') AS referrer,
-               COUNT(*) AS total_clicks,
-               COUNT(DISTINCT visitor_hash) AS unique_clicks
+               COUNT(*) AS "totalClicks",
+               COUNT(DISTINCT visitor_hash) AS "uniqueClicks"
         FROM click_events
         WHERE code = :code AND clicked_at BETWEEN :from AND :to
-        GROUP BY referrer ORDER BY total_clicks DESC LIMIT 20
+        GROUP BY referrer ORDER BY COUNT(*) DESC LIMIT 20
     """, nativeQuery = true)
     fun findReferrers(
         @Param("code") code: String,
@@ -146,14 +147,16 @@ interface ClickEventRepository : JpaRepository<ClickEventEntity, UUID> {
     // ── UTM ───────────────────────────────────────────────────────────────────
 
     @Query("""
-        SELECT utm_source, utm_medium, utm_campaign,
-               COUNT(*) AS total_clicks,
-               COUNT(DISTINCT visitor_hash) AS unique_clicks
+        SELECT utm_source AS "utmSource",
+               utm_medium AS "utmMedium",
+               utm_campaign AS "utmCampaign",
+               COUNT(*) AS "totalClicks",
+               COUNT(DISTINCT visitor_hash) AS "uniqueClicks"
         FROM click_events
         WHERE code = :code AND clicked_at BETWEEN :from AND :to
           AND utm_source IS NOT NULL
         GROUP BY utm_source, utm_medium, utm_campaign
-        ORDER BY total_clicks DESC LIMIT 20
+        ORDER BY COUNT(*) DESC LIMIT 20
     """, nativeQuery = true)
     fun findUTMCampaigns(
         @Param("code") code: String,
@@ -243,7 +246,7 @@ interface DeviceTypeProjection {
 }
 
 interface TimeseriesProjection {
-    fun getBucket(): OffsetDateTime
+    fun getBucket(): Instant
     fun getTotalClicks(): Long
     fun getUniqueClicks(): Long
 }

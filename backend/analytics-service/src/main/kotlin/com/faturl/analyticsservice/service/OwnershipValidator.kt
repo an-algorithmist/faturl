@@ -55,14 +55,21 @@ class OwnershipValidator(
 
     private fun syncFromLinkService(code: String, bearerToken: String): LinkOwner? {
         val dto = linkServiceClient.getLinkDetail(code, bearerToken) ?: return null
-        val owner = LinkOwner(
-            code = dto.code,
-            userId = dto.userId,
-            createdAt = dto.createdAt
-        )
-        return runCatching { linkOwnerRepository.save(owner) }.getOrElse { ex ->
+        return runCatching {
+            linkOwnerRepository.upsertOwnerState(
+                code = dto.code,
+                userId = dto.userId,
+                createdAt = dto.createdAt,
+                deletedAt = null
+            )
+            linkOwnerRepository.findByCode(dto.code) ?: LinkOwner(
+                code = dto.code,
+                userId = dto.userId,
+                createdAt = dto.createdAt
+            )
+        }.getOrElse { ex ->
             log.warn("link.owner.sync.save_failed code={} error={}", code, ex.message)
-            owner
+            LinkOwner(code = dto.code, userId = dto.userId, createdAt = dto.createdAt)
         }
     }
 
@@ -85,5 +92,29 @@ class OwnershipValidator(
         }
         linkOwnerRepository.saveAll(owners)
         log.info("link.owners.bootstrap.complete count={}", owners.size)
+    }
+
+    /**
+     * Periodically reconciles link_owners from link-service internal owners endpoint.
+     * This heals partial projection gaps after historical event loss/restarts.
+     */
+    @Transactional
+    fun reconcileOwnersSnapshot() {
+        val dtos: List<LinkOwnerDto> = linkServiceClient.getAllLinkOwners()
+        if (dtos.isEmpty()) {
+            log.info("link.owners.reconcile.skipped reason=empty_snapshot")
+            return
+        }
+
+        dtos.forEach { dto ->
+            linkOwnerRepository.upsertOwnerState(
+                code = dto.code,
+                userId = dto.userId,
+                createdAt = dto.createdAt,
+                deletedAt = if (dto.isBinned) dto.createdAt else null
+            )
+        }
+
+        log.info("link.owners.reconcile.complete count={}", dtos.size)
     }
 }
