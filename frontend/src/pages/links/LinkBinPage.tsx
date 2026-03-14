@@ -1,14 +1,7 @@
-/**
- * LinkBinPage.tsx
- * Route          : /links/bin
- * Responsibility : Displays soft-deleted links; supports restore, permanent delete, and empty bin
- * API calls      : useLinks (status=deleted), useRestoreLink, usePermanentDeleteLink, useEmptyBin
- * Auth required  : Yes
- */
-
 import { useState } from 'react'
-import toast from 'react-hot-toast'
+import { toast } from 'sonner'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Trash2 } from 'lucide-react'
 import {
   useLinks,
   useRestoreLink,
@@ -21,6 +14,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import EmptyState from '../../components/common/EmptyState'
 import LinkBinList from '../../components/links/LinkBinList'
+import Button from '../../components/ui/Button'
 
 export default function LinkBinPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -59,13 +53,7 @@ export default function LinkBinPage() {
   }
 
   const handleEmptyBin = () => {
-    if (
-      !window.confirm(
-        'Permanently delete all links in the bin? This cannot be undone.',
-      )
-    ) {
-      return
-    }
+    if (!window.confirm('Permanently delete all links in the bin? This cannot be undone.')) return
     emptyBinMutation.mutate(undefined, {
       onSuccess: () => toast.success('Bin emptied'),
       onError: () => toast.error('Failed to empty bin'),
@@ -81,34 +69,47 @@ export default function LinkBinPage() {
   }
 
   return (
-    <main>
-      <header style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
-        <h1>Recycle Bin</h1>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <RouterLink to="/app/links">← My Links</RouterLink>
-          <button
-            type="button"
-            onClick={handleEmptyBin}
-            disabled={emptyBinMutation.isPending || links.length === 0}
-          >
-            {emptyBinMutation.isPending ? 'Emptying…' : 'Empty Bin'}
-          </button>
+    <div className="flex flex-col gap-5 animate-fade-up">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <RouterLink to="/app/links" style={{ textDecoration: 'none' }}>
+            <Button variant="ghost" size="icon" aria-label="Back to My Links">
+              <ArrowLeft size={15} />
+            </Button>
+          </RouterLink>
+          <div>
+            <h1 className="text-base font-semibold tracking-tight">Recycle Bin</h1>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+              Links auto-purge 7 days after deletion
+            </p>
+          </div>
         </div>
-      </header>
 
-      <p>
-        Links in the bin are auto-purged 7 days after deletion. Restore a link to make it active
-        again.
-      </p>
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={handleEmptyBin}
+          loading={emptyBinMutation.isPending}
+          disabled={emptyBinMutation.isPending || links.length === 0}
+          className="gap-1.5"
+        >
+          <Trash2 size={13} />
+          Empty Bin
+        </Button>
+      </div>
 
       {emptyBinMutation.isError && (
-        <p role="alert">
-          Failed to empty bin: {(emptyBinMutation.error as unknown as ApiError)?.message}
-        </p>
+        <ErrorMessage
+          message={(emptyBinMutation.error as unknown as ApiError)?.message ?? 'Failed to empty bin'}
+        />
       )}
 
       {links.length === 0 ? (
-        <EmptyState message="The bin is empty." />
+        <EmptyState
+          message="Bin is empty"
+          description="Deleted links will appear here for 7 days before being permanently removed."
+          icon={<Trash2 size={18} />}
+        />
       ) : (
         <>
           <LinkBinList
@@ -117,42 +118,49 @@ export default function LinkBinPage() {
             onPermanentDelete={handlePermanentDelete}
             pendingCode={pendingCode}
           />
-          <nav
-            style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '16px' }}
-            aria-label="Pagination"
-          >
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() =>
-                setSearchParams((prev) => {
-                  const next = new URLSearchParams(prev)
-                  next.set('page', String(page - 1))
-                  return next
-                })
-              }
+          {pagination.total_pages > 1 && (
+            <nav
+              className="flex items-center justify-between pt-2"
+              style={{ borderTop: '1px solid var(--border)' }}
+              aria-label="Pagination"
             >
-              Previous
-            </button>
-            <span>
-              Page {pagination.page} of {pagination.total_pages} ({pagination.total_items} total)
-            </span>
-            <button
-              type="button"
-              disabled={pagination.page >= pagination.total_pages}
-              onClick={() =>
-                setSearchParams((prev) => {
-                  const next = new URLSearchParams(prev)
-                  next.set('page', String(page + 1))
-                  return next
-                })
-              }
-            >
-              Next
-            </button>
-          </nav>
+              <p className="text-xs" style={{ color: 'var(--text-subtle)' }}>
+                Page {pagination.page} of {pagination.total_pages}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() =>
+                    setSearchParams((prev) => {
+                      const next = new URLSearchParams(prev)
+                      next.set('page', String(page - 1))
+                      return next
+                    })
+                  }
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pagination.page >= pagination.total_pages}
+                  onClick={() =>
+                    setSearchParams((prev) => {
+                      const next = new URLSearchParams(prev)
+                      next.set('page', String(page + 1))
+                      return next
+                    })
+                  }
+                >
+                  Next
+                </Button>
+              </div>
+            </nav>
+          )}
         </>
       )}
-    </main>
+    </div>
   )
 }

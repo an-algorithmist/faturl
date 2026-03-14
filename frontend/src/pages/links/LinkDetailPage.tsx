@@ -1,11 +1,3 @@
-/**
- * LinkDetailPage.tsx
- * Route          : /links/:code
- * Responsibility : Fetches a single link by code and renders its full details
- * API calls      : useLink
- * Auth required  : Yes
- */
-
 import { useParams } from 'react-router-dom'
 import { useLink } from '../../hooks/useLinks'
 import { useBatchClickCounts } from '../../hooks/useAnalytics'
@@ -27,9 +19,8 @@ export default function LinkDetailPage() {
   if (!data) return <ErrorMessage message="Link not found." />
 
   return (
-    <main>
-      <h1>Link Details</h1>
+    <div className="animate-fade-up">
       <LinkDetail item={data} clickCount={clickCount} />
-    </main>
+    </div>
   )
 }

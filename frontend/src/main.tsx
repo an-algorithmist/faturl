@@ -1,25 +1,23 @@
-/**
- * main.tsx
- * Responsibility : Application entry point — Keycloak init, React tree mount
- * Pattern used   : Init-before-render (ensures isInitialized before first render)
- * Dependencies   : react-dom, @tanstack/react-query, react-router-dom, store/auth.store, lib/utils
- */
-
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router-dom'
-import { Toaster } from 'react-hot-toast'
+import { Toaster } from 'sonner'
 import { queryClient } from './lib/utils'
 import { router } from './router'
 import useAuthStore from './store/auth.store'
+import useThemeStore from './store/theme.store'
+import './index.css'
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {
   throw new Error('Root element #root not found in index.html')
 }
 
-// Initialize Keycloak before mounting so ProtectedRoute always has a resolved isInitialized state
+// Apply persisted theme before first render to avoid flash
+const { theme } = useThemeStore.getState()
+document.documentElement.setAttribute('data-theme', theme)
+
 useAuthStore
   .getState()
   .initialize()
@@ -28,18 +26,56 @@ useAuthStore
       <StrictMode>
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />
-          <Toaster position="bottom-right" />
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              style: {
+                background: 'var(--surface)',
+                border: '1px solid var(--border)',
+                color: 'var(--text)',
+                fontSize: '13px',
+                borderRadius: 'var(--radius)',
+                boxShadow: 'var(--shadow-md)',
+              },
+            }}
+          />
         </QueryClientProvider>
       </StrictMode>,
     )
   })
   .catch((err: unknown) => {
-    // Keycloak init failed (network error, misconfiguration) — render a minimal error screen
+    const { theme: t } = useThemeStore.getState()
+    document.documentElement.setAttribute('data-theme', t)
+
     createRoot(rootElement).render(
-      <main style={{ padding: '32px' }}>
-        <h1>Authentication service unavailable</h1>
-        <p>Could not connect to Keycloak. Please check your configuration and try again.</p>
-        <pre>{err instanceof Error ? err.message : String(err)}</pre>
+      <main
+        style={{
+          padding: '32px',
+          fontFamily: 'DM Sans, system-ui, sans-serif',
+          background: 'var(--bg)',
+          color: 'var(--text)',
+          minHeight: '100vh',
+        }}
+      >
+        <h1 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '8px' }}>
+          Authentication service unavailable
+        </h1>
+        <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '16px' }}>
+          Could not connect to Keycloak. Please check your configuration and try again.
+        </p>
+        <pre
+          style={{
+            fontSize: '12px',
+            padding: '12px',
+            borderRadius: '6px',
+            background: 'var(--surface)',
+            border: '1px solid var(--border)',
+            color: 'var(--destructive)',
+            overflow: 'auto',
+          }}
+        >
+          {err instanceof Error ? err.message : String(err)}
+        </pre>
       </main>,
     )
   })

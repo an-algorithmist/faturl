@@ -1,18 +1,12 @@
-/**
- * LinkFormPage.tsx
- * Route          : /links/new (create) | /links/:code/edit (edit)
- * Responsibility : Renders LinkForm pre-populated for edit or empty for create; navigates on success
- * API calls      : useLink (edit only), useCreateLink, useUpdateLink
- * Auth required  : Yes
- */
-
-import toast from 'react-hot-toast'
+import { toast } from 'sonner'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import { useLink, useCreateLink, useUpdateLink } from '../../hooks/useLinks'
 import { type CreateLinkDto, type UpdateLinkDto, type ApiError } from '../../types'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import LinkForm from '../../components/links/LinkForm'
+import Button from '../../components/ui/Button'
 
 export default function LinkFormPage() {
   const { code } = useParams<{ code?: string }>()
@@ -29,7 +23,6 @@ export default function LinkFormPage() {
   const createMutation = useCreateLink()
   const updateMutation = useUpdateLink()
 
-  // In edit mode, block render until the link is loaded
   if (isEditMode && isLinkLoading) return <LoadingSpinner />
   if (isEditMode && isLinkError) {
     return <ErrorMessage message={(linkError as unknown as ApiError)?.message} />
@@ -61,8 +54,23 @@ export default function LinkFormPage() {
   const activeMutation = isEditMode ? updateMutation : createMutation
 
   return (
-    <main>
-      <h1>{isEditMode ? 'Edit Link' : 'Create New Link'}</h1>
+    <div className="flex flex-col gap-5 animate-fade-up">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Go back">
+          <ArrowLeft size={15} />
+        </Button>
+        <div>
+          <h1 className="text-base font-semibold tracking-tight">
+            {isEditMode ? 'Edit Link' : 'Create New Link'}
+          </h1>
+          {isEditMode && code && (
+            <p className="text-xs mt-0.5 font-mono" style={{ color: 'var(--text-muted)' }}>
+              {code}
+            </p>
+          )}
+        </div>
+      </div>
+
       <LinkForm
         initialValues={
           isEditMode && existingLink
@@ -80,6 +88,6 @@ export default function LinkFormPage() {
         isSubmitting={activeMutation.isPending}
         submitError={activeMutation.isError ? (activeMutation.error as unknown as ApiError) : null}
       />
-    </main>
+    </div>
   )
 }
