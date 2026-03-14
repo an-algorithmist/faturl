@@ -1,18 +1,13 @@
-/**
- * LinkForm.tsx
- * Responsibility : Controlled form for creating and editing links — no API calls
- * Props          : initialValues, isPasswordProtected (edit mode only), onSubmit, isSubmitting, submitError
- * Dependencies   : types, lib/utils
- */
-
 import { useState, type FormEvent } from 'react'
+import { Link2, Calendar, MousePointerClick, Lock, Tag, ToggleLeft, AlertCircle } from 'lucide-react'
 import type { ApiError, CreateLinkDto, UpdateLinkDto } from '../../types'
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from '../../lib/utils'
+import Button from '../ui/Button'
+import Input from '../ui/Input'
+import Card from '../ui/Card'
 
 interface LinkFormProps {
-  /** Pre-populate fields in edit mode. Omit for create mode. */
   initialValues?: Partial<CreateLinkDto>
-  /** Pass true in edit mode when the link already has a password set */
   isPasswordProtected?: boolean
   onSubmit: (dto: CreateLinkDto | UpdateLinkDto) => void
   isSubmitting: boolean
@@ -29,9 +24,7 @@ interface FormState {
   tags: string
 }
 
-const toFormState = (
-  initial: Partial<CreateLinkDto> | undefined,
-): FormState => ({
+const toFormState = (initial: Partial<CreateLinkDto> | undefined): FormState => ({
   long_url: initial?.long_url ?? '',
   expires_at: toDatetimeLocalValue(initial?.expires_at),
   max_clicks: initial?.max_clicks != null ? String(initial.max_clicks) : '',
@@ -86,10 +79,7 @@ export default function LinkForm({
     e.preventDefault()
     if (!validate()) return
 
-    const tags = form.tags
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean)
+    const tags = form.tags.split(',').map((t) => t.trim()).filter(Boolean)
 
     if (isEditMode) {
       const dto: UpdateLinkDto = {}
@@ -117,145 +107,181 @@ export default function LinkForm({
     }
   }
 
+  const submitErrorMessage = (() => {
+    if (!submitError) return null
+    if (submitError.statusCode === 409 && (submitError as ApiError & { existing_code?: string }).existing_code) {
+      return `This URL is already shortened as ${(submitError as ApiError & { existing_code?: string }).existing_code}.`
+    }
+    if (submitError.statusCode === 409 && (submitError as ApiError & { current_click_count?: number }).current_click_count != null) {
+      return `Cannot set max clicks below the current count (${(submitError as ApiError & { current_click_count?: number }).current_click_count}).`
+    }
+    return submitError.message
+  })()
+
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div>
-        <label htmlFor="long_url">
-          Destination URL {!isEditMode && <span aria-hidden="true">*</span>}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4 max-w-lg">
+      <div className="flex flex-col gap-1.5">
+        <label className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+          <span className="flex items-center gap-1.5">
+            <Link2 size={12} />
+            Destination URL {!isEditMode && <span aria-hidden="true" style={{ color: 'var(--destructive)' }}>*</span>}
+          </span>
         </label>
-        <br />
         <input
           id="long_url"
           type="url"
           value={form.long_url}
           onChange={(e) => set('long_url', e.target.value)}
           placeholder="https://example.com/very/long/path"
-          style={{ width: '100%' }}
           disabled={isSubmitting}
+          className={[
+            'w-full h-8 px-3 text-sm',
+            'rounded-[var(--radius)] border',
+            'bg-[var(--surface)] text-[var(--text)]',
+            'placeholder:text-[var(--text-subtle)]',
+            'transition-all duration-[var(--transition-fast)]',
+            'hover:border-[var(--text-subtle)]',
+            'focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]',
+            'disabled:opacity-40 disabled:cursor-not-allowed',
+            validationErrors.long_url ? 'border-[var(--destructive)]' : 'border-[var(--border)]',
+          ].join(' ')}
         />
         {validationErrors.long_url && (
-          <p role="alert" style={{ marginTop: '4px' }}>
+          <p className="text-xs flex items-center gap-1" style={{ color: 'var(--destructive)' }} role="alert">
+            <AlertCircle size={11} />
             {validationErrors.long_url}
           </p>
         )}
       </div>
 
-      <div>
-        <label htmlFor="expires_at">Expires at (optional)</label>
-        <br />
-        <input
-          id="expires_at"
-          type="datetime-local"
-          value={form.expires_at}
-          onChange={(e) => set('expires_at', e.target.value)}
-          disabled={isSubmitting}
-        />
-        {validationErrors.expires_at && (
-          <p role="alert" style={{ marginTop: '4px' }}>
-            {validationErrors.expires_at}
-          </p>
-        )}
-      </div>
+      <Card padding="md">
+        <p className="text-xs font-medium mb-3" style={{ color: 'var(--text-muted)' }}>
+          Optional settings
+        </p>
+        <div className="flex flex-col gap-4">
+          <Input
+            id="expires_at"
+            type="datetime-local"
+            label="Expires at"
+            value={form.expires_at}
+            onChange={(e) => set('expires_at', e.target.value)}
+            disabled={isSubmitting}
+            error={validationErrors.expires_at}
+            leftIcon={<Calendar size={12} />}
+          />
 
-      <div>
-        <label htmlFor="max_clicks">Max clicks (optional)</label>
-        <br />
-        <input
-          id="max_clicks"
-          type="number"
-          min={1}
-          value={form.max_clicks}
-          onChange={(e) => set('max_clicks', e.target.value)}
-          placeholder="Unlimited"
-          disabled={isSubmitting}
-        />
-        {validationErrors.max_clicks && (
-          <p role="alert" style={{ marginTop: '4px' }}>
-            {validationErrors.max_clicks}
-          </p>
-        )}
-      </div>
+          <Input
+            id="max_clicks"
+            type="number"
+            min={1}
+            label="Max clicks"
+            value={form.max_clicks}
+            onChange={(e) => set('max_clicks', e.target.value)}
+            placeholder="Unlimited"
+            disabled={isSubmitting}
+            error={validationErrors.max_clicks}
+            leftIcon={<MousePointerClick size={12} />}
+          />
 
-      <div>
-        <label htmlFor="password">
-          {isEditMode ? 'New password (leave blank to keep current)' : 'Password (optional)'}
-        </label>
-        <br />
-        <input
-          id="password"
-          type="password"
-          value={form.password}
-          onChange={(e) => set('password', e.target.value)}
-          placeholder={isPasswordProtected ? 'Enter new password to change' : 'Protect with a password'}
-          disabled={isSubmitting || form.remove_password}
-        />
-      </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
+              <Lock size={12} />
+              {isEditMode ? 'New password (leave blank to keep current)' : 'Password (optional)'}
+            </label>
+            <input
+              id="password"
+              type="password"
+              value={form.password}
+              onChange={(e) => set('password', e.target.value)}
+              placeholder={isPasswordProtected ? 'Enter new password to change' : 'Protect with a password'}
+              disabled={isSubmitting || form.remove_password}
+              className={[
+                'w-full h-8 px-3 text-sm pl-8',
+                'rounded-[var(--radius)] border border-[var(--border)]',
+                'bg-[var(--surface)] text-[var(--text)]',
+                'placeholder:text-[var(--text-subtle)]',
+                'transition-all duration-[var(--transition-fast)]',
+                'hover:border-[var(--text-subtle)]',
+                'focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]',
+                'disabled:opacity-40 disabled:cursor-not-allowed',
+              ].join(' ')}
+            />
+          </div>
 
-      {isEditMode && isPasswordProtected && (
-        <div>
-          <label>
+          {isEditMode && isPasswordProtected && (
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={form.remove_password}
+                onChange={(e) => {
+                  set('remove_password', e.target.checked)
+                  if (e.target.checked) set('password', '')
+                }}
+                disabled={isSubmitting}
+                className="w-3.5 h-3.5 accent-[var(--accent)]"
+              />
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                Remove password protection
+              </span>
+            </label>
+          )}
+
+          <Input
+            id="tags"
+            type="text"
+            label="Tags (comma-separated)"
+            value={form.tags}
+            onChange={(e) => set('tags', e.target.value)}
+            placeholder="marketing, q1-campaign"
+            disabled={isSubmitting}
+            error={validationErrors.tags}
+            hint="Up to 10 tags, 50 characters each"
+            leftIcon={<Tag size={12} />}
+          />
+
+          <label className="flex items-center gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
-              checked={form.remove_password}
-              onChange={(e) => {
-                set('remove_password', e.target.checked)
-                if (e.target.checked) set('password', '')
-              }}
+              checked={form.is_active}
+              onChange={(e) => set('is_active', e.target.checked)}
               disabled={isSubmitting}
+              className="w-3.5 h-3.5 accent-[var(--accent)]"
             />
-            {' '}Remove password protection
+            <span className="text-xs flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
+              <ToggleLeft size={12} />
+              Active
+            </span>
           </label>
+        </div>
+      </Card>
+
+      {submitError && (
+        <div
+          className="flex items-start gap-2 p-3 rounded-[var(--radius)] text-xs"
+          style={{
+            background: 'var(--destructive-subtle)',
+            border: '1px solid var(--destructive)',
+            color: 'var(--destructive-text)',
+          }}
+          role="alert"
+        >
+          <AlertCircle size={13} className="mt-0.5 shrink-0" style={{ color: 'var(--destructive)' }} />
+          <div>
+            <p>{submitErrorMessage}</p>
+            {submitError.errors &&
+              Object.entries(submitError.errors).map(([field, msgs]) => (
+                <p key={field} className="mt-0.5">
+                  {field}: {msgs.join(', ')}
+                </p>
+              ))}
+          </div>
         </div>
       )}
 
-      <div>
-        <label htmlFor="tags">Tags (comma-separated, optional)</label>
-        <br />
-        <input
-          id="tags"
-          type="text"
-          value={form.tags}
-          onChange={(e) => set('tags', e.target.value)}
-          placeholder="marketing, q1-campaign"
-          disabled={isSubmitting}
-        />
-        {validationErrors.tags && (
-          <p role="alert" style={{ marginTop: '4px' }}>
-            {validationErrors.tags}
-          </p>
-        )}
-      </div>
-
-      <div>
-        <label>
-          <input
-            type="checkbox"
-            checked={form.is_active}
-            onChange={(e) => set('is_active', e.target.checked)}
-            disabled={isSubmitting}
-          />
-          {' '}Active
-        </label>
-      </div>
-
-      {submitError && (
-        <p role="alert">
-          {submitError.statusCode === 409 && (submitError as ApiError & { existing_code?: string }).existing_code
-            ? `This URL is already shortened as ${(submitError as ApiError & { existing_code?: string }).existing_code}.`
-            : submitError.statusCode === 409 && (submitError as ApiError & { current_click_count?: number }).current_click_count != null
-              ? `Cannot set max clicks below the current count (${(submitError as ApiError & { current_click_count?: number }).current_click_count}).`
-              : submitError.message}
-          {submitError.errors &&
-            Object.entries(submitError.errors).map(([field, msgs]) => (
-              <span key={field}> {field}: {msgs.join(', ')}</span>
-            ))}
-        </p>
-      )}
-
-      <div>
-        <button type="submit" disabled={isSubmitting}>
+      <div className="flex items-center gap-2 pt-1">
+        <Button type="submit" variant="primary" size="md" loading={isSubmitting}>
           {isSubmitting ? 'Saving…' : isEditMode ? 'Save changes' : 'Create link'}
-        </button>
+        </Button>
       </div>
     </form>
   )

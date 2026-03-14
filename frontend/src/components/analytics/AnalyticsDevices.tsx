@@ -1,55 +1,78 @@
-/**
- * AnalyticsDevices.tsx
- * Responsibility : Renders device types, browsers, and OS as pie charts + tables
- * Props          : data: AnalyticsDevices
- * Dependencies   : types, recharts
- */
-
-import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+import { Monitor, Globe, Cpu } from 'lucide-react'
 import type { AnalyticsDevices } from '../../types'
+import Card, { CardHeader, CardTitle } from '../ui/Card'
+import EmptyState from '../common/EmptyState'
 
 interface AnalyticsDevicesProps {
   data: AnalyticsDevices
 }
 
-const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088fe', '#00c49f', '#d0ed57', '#a4de6c']
+interface SimpleTableProps {
+  title: string
+  icon: React.ReactNode
+  rows: Array<{ label: string; value: number }>
+}
 
-function DevicePie({ title, data, nameKey }: { title: string; data: Array<Record<string, unknown>>; nameKey: string }) {
-  if (data.length === 0) return <section><h3>{title}</h3><p>No data.</p></section>
+function SimpleTable({ title, icon, rows }: SimpleTableProps) {
+  const max = rows[0]?.value ?? 1
+
   return (
-    <section style={{ minWidth: '280px', flex: '1 1 280px' }}>
-      <h3>{title}</h3>
-      <ResponsiveContainer width="100%" height={250}>
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="clicks"
-            nameKey={nameKey}
-            cx="50%"
-            cy="50%"
-            outerRadius={80}
-            label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}
-          >
-            {data.map((_, i) => (
-              <Cell key={i} fill={COLORS[i % COLORS.length]} />
-            ))}
-          </Pie>
-          <Tooltip />
-          <Legend />
-        </PieChart>
-      </ResponsiveContainer>
-    </section>
+    <Card padding="md" className="flex-1 min-w-[200px]">
+      <CardHeader>
+        <CardTitle>
+          <span className="flex items-center gap-1.5">
+            {icon}
+            {title}
+          </span>
+        </CardTitle>
+      </CardHeader>
+      {rows.length === 0 ? (
+        <EmptyState message="No data" />
+      ) : (
+        <div className="flex flex-col gap-2">
+          {rows.map((row) => (
+            <div key={row.label} className="flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{row.label}</span>
+                <span className="text-xs font-medium">{row.value.toLocaleString()}</span>
+              </div>
+              <div className="h-1 rounded-full" style={{ background: 'var(--border)' }}>
+                <div
+                  className="h-1 rounded-full"
+                  style={{
+                    background: 'var(--accent)',
+                    width: `${Math.round((row.value / max) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   )
 }
 
 export default function AnalyticsDevicesTables({ data }: AnalyticsDevicesProps) {
   return (
-    <section>
-      <h2>Devices</h2>
-      <div style={{ display: 'flex', gap: '32px', flexWrap: 'wrap' }}>
-        <DevicePie title="Device types" data={data.device_types} nameKey="device_type" />
-        <DevicePie title="Browsers" data={data.browsers} nameKey="browser" />
-        <DevicePie title="Operating systems" data={data.operating_systems} nameKey="os" />
+    <section className="flex flex-col gap-3">
+      <h2 className="text-sm font-semibold">Devices</h2>
+      <div className="flex flex-wrap gap-3">
+        <SimpleTable
+          title="Device types"
+          icon={<Monitor size={13} />}
+          rows={data.device_types.map((d) => ({ label: d.device_type, value: d.clicks }))}
+        />
+        <SimpleTable
+          title="Browsers"
+          icon={<Globe size={13} />}
+          rows={data.browsers.map((b) => ({ label: b.browser, value: b.clicks }))}
+        />
+        <SimpleTable
+          title="Operating systems"
+          icon={<Cpu size={13} />}
+          rows={data.operating_systems.map((o) => ({ label: o.os, value: o.clicks }))}
+        />
       </div>
     </section>
   )

@@ -1,16 +1,11 @@
-/**
- * UnlockForm.tsx
- * Responsibility : Password entry form for unlocking a password-protected short link — no API calls
- * Props          : onSubmit, isSubmitting, errorStatusCode
- * Dependencies   : None
- */
-
 import { useState, type FormEvent } from 'react'
+import { Lock, AlertCircle, Unlock } from 'lucide-react'
+import Button from '../ui/Button'
+import Input from '../ui/Input'
 
 interface UnlockFormProps {
   onSubmit: (password: string) => void
   isSubmitting: boolean
-  /** HTTP status code of the last failed unlock attempt, or null if none */
   errorStatusCode: number | null
 }
 
@@ -30,6 +25,7 @@ const isTerminalError = (statusCode: number | null): boolean =>
 export default function UnlockForm({ onSubmit, isSubmitting, errorStatusCode }: UnlockFormProps) {
   const [password, setPassword] = useState('')
   const message = errorMessage(errorStatusCode)
+  const isTerminal = isTerminalError(errorStatusCode)
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -38,26 +34,45 @@ export default function UnlockForm({ onSubmit, isSubmitting, errorStatusCode }: 
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <label htmlFor="unlock-password">Password</label>
-      <input
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <Input
         id="unlock-password"
         type="password"
+        label="Password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         placeholder="Enter the link password"
         autoFocus
-        disabled={isSubmitting || isTerminalError(errorStatusCode)}
+        disabled={isSubmitting || isTerminal}
+        leftIcon={<Lock size={12} />}
       />
 
-      {message && <p role="alert">{message}</p>}
+      {message && (
+        <div
+          className="flex items-start gap-2 p-3 rounded-[var(--radius)] text-xs"
+          style={{
+            background: isTerminal ? 'var(--destructive-subtle)' : 'var(--surface-hover)',
+            border: `1px solid ${isTerminal ? 'var(--destructive)' : 'var(--border)'}`,
+            color: isTerminal ? 'var(--destructive-text)' : 'var(--text-muted)',
+          }}
+          role="alert"
+        >
+          <AlertCircle size={13} className="mt-0.5 shrink-0" />
+          {message}
+        </div>
+      )}
 
-      <button
+      <Button
         type="submit"
-        disabled={isSubmitting || !password || isTerminalError(errorStatusCode)}
+        variant="primary"
+        size="lg"
+        loading={isSubmitting}
+        disabled={isSubmitting || !password || isTerminal}
+        className="w-full gap-2"
       >
+        <Unlock size={14} />
         {isSubmitting ? 'Verifying…' : 'Unlock'}
-      </button>
+      </Button>
     </form>
   )
 }

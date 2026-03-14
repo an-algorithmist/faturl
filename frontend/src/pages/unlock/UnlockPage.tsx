@@ -1,17 +1,46 @@
-/**
- * UnlockPage.tsx
- * Route          : /app/unlock/:code
- * Responsibility : Password gate for password-protected short links; on success redirects browser
- * API calls      : usePreview, useUnlockLink
- * Auth required  : No (password is the auth mechanism)
- */
-
 import { useParams } from 'react-router-dom'
+import { Lock, Link2, AlertTriangle, Clock } from 'lucide-react'
 import { usePreview, useUnlockLink } from '../../hooks/useRedirect'
 import { formatDate } from '../../lib/utils'
 import type { ApiError } from '../../types'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import UnlockForm from '../../components/unlock/UnlockForm'
+import ThemeToggle from '../../components/common/ThemeToggle'
+
+interface ErrorPageProps {
+  title: string
+  message: string
+  icon?: React.ReactNode
+}
+
+function ErrorPage({ title, message, icon }: ErrorPageProps) {
+  return (
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ background: 'var(--bg)', color: 'var(--text)' }}
+    >
+      <header className="flex items-center justify-between px-6 h-12">
+        <div className="flex items-center gap-1.5">
+          <Link2 size={16} style={{ color: 'var(--accent)' }} strokeWidth={2.5} />
+          <span className="text-sm font-semibold tracking-tight">FatURL</span>
+        </div>
+        <ThemeToggle />
+      </header>
+      <div className="flex-1 flex items-center justify-center">
+        <div className="text-center max-w-sm px-4">
+          <div
+            className="inline-flex items-center justify-center w-12 h-12 rounded-[var(--radius-md)] mb-4"
+            style={{ background: 'var(--destructive-subtle)', border: '1px solid var(--destructive)' }}
+          >
+            {icon ?? <AlertTriangle size={20} style={{ color: 'var(--destructive)' }} />}
+          </div>
+          <h1 className="text-lg font-semibold mb-2">{title}</h1>
+          <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{message}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function UnlockPage() {
   const { code } = useParams<{ code: string }>()
@@ -25,7 +54,6 @@ export default function UnlockPage() {
       { password },
       {
         onSuccess: ({ redirect_url }) => {
-          // External navigation to destination URL — intentional, not React Router
           window.location.href = redirect_url
         },
       },
@@ -37,71 +65,100 @@ export default function UnlockPage() {
       ? ((unlockMutation.error as unknown as ApiError)?.statusCode ?? null)
       : null
 
-  // Resolve terminal error states from the preview call before rendering the form
   if (!isPreviewLoading && previewError) {
     const status = (previewError as unknown as ApiError)?.statusCode
-
     if (status === 404) {
-      return (
-        <main style={{ textAlign: 'center', marginTop: '64px' }}>
-          <h1>Link not found</h1>
-          <p>This short link does not exist or has been disabled.</p>
-        </main>
-      )
+      return <ErrorPage title="Link not found" message="This short link does not exist or has been disabled." />
     }
-
     if (status === 410) {
-      return (
-        <main style={{ textAlign: 'center', marginTop: '64px' }}>
-          <h1>Link expired</h1>
-          <p>This short link has expired and can no longer be accessed.</p>
-        </main>
-      )
+      return <ErrorPage title="Link expired" message="This short link has expired and can no longer be accessed." icon={<Clock size={20} style={{ color: 'var(--destructive)' }} />} />
     }
-
-    // Rate-limited before the form could even render
     if (status === 429) {
-      return (
-        <main style={{ textAlign: 'center', marginTop: '64px' }}>
-          <h1>Too many requests</h1>
-          <p>You are being rate-limited. Please wait a moment and try again.</p>
-        </main>
-      )
+      return <ErrorPage title="Too many requests" message="You are being rate-limited. Please wait a moment and try again." />
     }
   }
 
-  // Defensive: someone navigated directly to /app/unlock/:code for a non-password-protected link.
-  // This cannot happen via normal flow (redirect-service only sends here for password-protected
-  // links), but guard against direct URL access or stale bookmarks.
   if (!isPreviewLoading && preview && !preview.is_password_protected) {
     return (
-      <main style={{ textAlign: 'center', marginTop: '64px' }}>
-        <h1>No password required</h1>
-        <p>This link is not password-protected.</p>
-        <a href={`/${safeCode}`}>Visit link →</a>
-      </main>
+      <div
+        className="min-h-screen flex flex-col"
+        style={{ background: 'var(--bg)', color: 'var(--text)' }}
+      >
+        <header className="flex items-center justify-between px-6 h-12">
+          <div className="flex items-center gap-1.5">
+            <Link2 size={16} style={{ color: 'var(--accent)' }} strokeWidth={2.5} />
+            <span className="text-sm font-semibold tracking-tight">FatURL</span>
+          </div>
+          <ThemeToggle />
+        </header>
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center max-w-sm px-4">
+            <p className="text-sm mb-3" style={{ color: 'var(--text-muted)' }}>
+              This link is not password-protected.
+            </p>
+            <a
+              href={`/${safeCode}`}
+              className="text-sm font-medium no-underline hover:underline"
+              style={{ color: 'var(--accent)' }}
+            >
+              Visit link
+            </a>
+          </div>
+        </div>
+      </div>
     )
   }
 
   return (
-    <main style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '64px' }}>
-      <h1>This link is password-protected</h1>
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ background: 'var(--bg)', color: 'var(--text)' }}
+    >
+      <header className="flex items-center justify-between px-6 h-12">
+        <div className="flex items-center gap-1.5">
+          <Link2 size={16} style={{ color: 'var(--accent)' }} strokeWidth={2.5} />
+          <span className="text-sm font-semibold tracking-tight">FatURL</span>
+        </div>
+        <ThemeToggle />
+      </header>
 
-      {isPreviewLoading && <LoadingSpinner />}
+      <div className="flex-1 flex items-center justify-center px-4">
+        <div className="w-full max-w-sm animate-fade-up">
+          <div
+            className="rounded-[var(--radius-lg)] border p-8"
+            style={{
+              background: 'var(--surface)',
+              borderColor: 'var(--border)',
+              boxShadow: 'var(--shadow-md)',
+            }}
+          >
+            <div className="mb-6">
+              <div
+                className="inline-flex items-center justify-center w-10 h-10 rounded-[var(--radius-md)] mb-4"
+                style={{ background: 'var(--surface-hover)', border: '1px solid var(--border)' }}
+              >
+                <Lock size={18} style={{ color: 'var(--text-muted)' }} />
+              </div>
+              <h1 className="text-lg font-semibold tracking-tight mb-1">
+                Password protected
+              </h1>
+              {isPreviewLoading ? (
+                <LoadingSpinner fullPage={false} size="sm" label="" />
+              ) : preview ? (
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Created {formatDate(preview.created_at)} — enter the password to continue.
+                </p>
+              ) : null}
+            </div>
 
-      {preview && (
-        <p>
-          Created {formatDate(preview.created_at)} — enter the password to continue.
-        </p>
-      )}
-
-      <section style={{ width: '320px', marginTop: '24px' }}>
-        <UnlockForm
-          onSubmit={handleSubmit}
-          isSubmitting={unlockMutation.isPending}
-          errorStatusCode={unlockErrorCode}
-        />
-      </section>
-    </main>
+            <UnlockForm
+              onSubmit={handleSubmit}
+              isSubmitting={unlockMutation.isPending}
+              errorStatusCode={unlockErrorCode}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
