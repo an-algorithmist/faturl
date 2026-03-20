@@ -1,63 +1,64 @@
-import { Link2 } from 'lucide-react'
+/**
+ * AnalyticsReferrers.tsx
+ * Responsibility : Renders referrer breakdown as a horizontal bar chart + table
+ * Props          : data: AnalyticsReferrers
+ * Dependencies   : types, recharts
+ */
+
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+} from 'recharts'
 import type { AnalyticsReferrers } from '../../types'
-import Card, { CardHeader, CardTitle } from '../ui/Card'
-import EmptyState from '../common/EmptyState'
 
 interface AnalyticsReferrersProps {
   data: AnalyticsReferrers
 }
 
 export default function AnalyticsReferrersTable({ data }: AnalyticsReferrersProps) {
-  const max = data.referrers[0]?.total_clicks ?? 1
-
   return (
-    <Card padding="md">
-      <CardHeader>
-        <CardTitle>
-          <span className="flex items-center gap-1.5">
-            <Link2 size={13} />
-            Referrers
-          </span>
-        </CardTitle>
-      </CardHeader>
+    <section>
+      <h2>Referrers</h2>
 
       {data.referrers.length === 0 ? (
-        <EmptyState message="No referrer data for this period" />
+        <p>No referrer data for this period.</p>
       ) : (
-        <div className="rounded-[var(--radius)] overflow-hidden" style={{ border: '1px solid var(--border)' }}>
-          <table className="w-full text-xs">
+        <>
+          <ResponsiveContainer width="100%" height={Math.max(200, data.referrers.length * 40)}>
+            <BarChart data={data.referrers} layout="vertical">
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis type="number" />
+              <YAxis dataKey="referrer" type="category" width={160} tick={{ fontSize: 12 }} />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="total_clicks" fill="#8884d8" name="Total clicks" />
+              <Bar dataKey="unique_clicks" fill="#82ca9d" name="Unique clicks" />
+            </BarChart>
+          </ResponsiveContainer>
+
+          <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '16px' }}>
             <thead>
-              <tr style={{ background: 'var(--surface-hover)', borderBottom: '1px solid var(--border)' }}>
-                <th className="text-left px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Referrer</th>
-                <th className="text-right px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Total</th>
-                <th className="text-right px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Unique</th>
+              <tr>
+                <th style={{ textAlign: 'left', padding: '8px 4px' }}>Referrer</th>
+                <th style={{ textAlign: 'right', padding: '8px 4px' }}>Total clicks</th>
+                <th style={{ textAlign: 'right', padding: '8px 4px' }}>Unique clicks</th>
               </tr>
             </thead>
             <tbody>
               {data.referrers.map((r) => (
-                <tr key={r.referrer} style={{ borderTop: '1px solid var(--border)' }}>
-                  <td className="px-3 py-2">
-                    <div className="flex flex-col gap-1">
-                      <span style={{ color: 'var(--text)' }}>{r.referrer || 'Direct'}</span>
-                      <div className="h-0.5 rounded-full" style={{ background: 'var(--border)' }}>
-                        <div
-                          className="h-0.5 rounded-full"
-                          style={{
-                            background: 'var(--accent)',
-                            width: `${Math.round((r.total_clicks / max) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
+                <tr key={r.referrer}>
+                  <td style={{ padding: '8px 4px' }}>{r.referrer}</td>
+                  <td style={{ padding: '8px 4px', textAlign: 'right' }}>
+                    {r.total_clicks.toLocaleString()}
                   </td>
-                  <td className="px-3 py-2 text-right font-medium">{r.total_clicks.toLocaleString()}</td>
-                  <td className="px-3 py-2 text-right" style={{ color: 'var(--text-muted)' }}>{r.unique_clicks.toLocaleString()}</td>
+                  <td style={{ padding: '8px 4px', textAlign: 'right' }}>
+                    {r.unique_clicks.toLocaleString()}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </>
       )}
-    </Card>
+    </section>
   )
 }

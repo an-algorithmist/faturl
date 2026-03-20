@@ -1,7 +1,11 @@
-import { Megaphone } from 'lucide-react'
+/**
+ * AnalyticsUtm.tsx
+ * Responsibility : Renders UTM campaign breakdown table — no API calls
+ * Props          : data: AnalyticsUtm
+ * Dependencies   : types
+ */
+
 import type { AnalyticsUtm } from '../../types'
-import Card, { CardHeader, CardTitle } from '../ui/Card'
-import EmptyState from '../common/EmptyState'
 
 interface AnalyticsUtmProps {
   data: AnalyticsUtm
@@ -9,44 +13,43 @@ interface AnalyticsUtmProps {
 
 export default function AnalyticsUtmTable({ data }: AnalyticsUtmProps) {
   return (
-    <Card padding="md">
-      <CardHeader>
-        <CardTitle>
-          <span className="flex items-center gap-1.5">
-            <Megaphone size={13} />
-            UTM Campaigns
-          </span>
-        </CardTitle>
-      </CardHeader>
+    <section>
+      <h2>UTM Campaigns</h2>
 
       {data.campaigns.length === 0 ? (
-        <EmptyState message="No UTM campaign data for this period" />
+        <p>No UTM campaign data for this period.</p>
       ) : (
-        <div className="rounded-[var(--radius)] overflow-hidden" style={{ border: '1px solid var(--border)' }}>
-          <table className="w-full text-xs">
-            <thead>
-              <tr style={{ background: 'var(--surface-hover)', borderBottom: '1px solid var(--border)' }}>
-                <th className="text-left px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Source</th>
-                <th className="text-left px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Medium</th>
-                <th className="text-left px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Campaign</th>
-                <th className="text-right px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Total</th>
-                <th className="text-right px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Unique</th>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>
+              <th style={{ textAlign: 'left', padding: '8px 4px' }}>Source</th>
+              <th style={{ textAlign: 'left', padding: '8px 4px' }}>Medium</th>
+              <th style={{ textAlign: 'left', padding: '8px 4px' }}>Campaign</th>
+              <th style={{ textAlign: 'left', padding: '8px 4px' }}>Term</th>
+              <th style={{ textAlign: 'left', padding: '8px 4px' }}>Content</th>
+              <th style={{ textAlign: 'right', padding: '8px 4px' }}>Total</th>
+              <th style={{ textAlign: 'right', padding: '8px 4px' }}>Unique</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.campaigns.map((c) => (
+              <tr key={`${c.utm_source}-${c.utm_medium}-${c.utm_campaign}`}>
+                <td style={{ padding: '8px 4px' }}>{c.utm_source}</td>
+                <td style={{ padding: '8px 4px' }}>{c.utm_medium}</td>
+                <td style={{ padding: '8px 4px' }}>{c.utm_campaign}</td>
+                <td style={{ padding: '8px 4px' }}>{c.utm_term || '—'}</td>
+                <td style={{ padding: '8px 4px' }}>{c.utm_content || '—'}</td>
+                <td style={{ padding: '8px 4px', textAlign: 'right' }}>
+                  {c.total_clicks.toLocaleString()}
+                </td>
+                <td style={{ padding: '8px 4px', textAlign: 'right' }}>
+                  {c.unique_clicks.toLocaleString()}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {data.campaigns.map((c, i) => (
-                <tr key={i} style={{ borderTop: '1px solid var(--border)' }}>
-                  <td className="px-3 py-2" style={{ color: 'var(--text)' }}>{c.utm_source ?? '—'}</td>
-                  <td className="px-3 py-2" style={{ color: 'var(--text-muted)' }}>{c.utm_medium ?? '—'}</td>
-                  <td className="px-3 py-2" style={{ color: 'var(--text-muted)' }}>{c.utm_campaign ?? '—'}</td>
-                  <td className="px-3 py-2 text-right font-medium">{c.total_clicks.toLocaleString()}</td>
-                  <td className="px-3 py-2 text-right" style={{ color: 'var(--text-muted)' }}>{c.unique_clicks.toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       )}
-    </Card>
+    </section>
   )
 }
