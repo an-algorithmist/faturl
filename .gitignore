@@ -1,4 +1,3 @@
-# Secrets
 .env
 .env.local
 .env.production
@@ -47,6 +46,9 @@ coverage.out
 # ── Docker Compose local overrides ───────────────────────────────────────────
 docker-compose.override.yml
 
-Cursor rules and other editor-specific files
+# Cursor rules and other editor-specific files
 .cursor
 .cursorrules
+
+# Personal Cursor/agent skills (local installs, not shared)
+.agents/

@@ -1,0 +1,423 @@
+@import "tw-animate-css";
+@import "tailwindcss";
+
+/* Map CSS variables → Tailwind v4 theme (enables bg-background, text-foreground, etc.) */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* ── Design Tokens ─────────────────────────────────────────────────── */
+@layer base {
+  :root {
+    --color-bg: 255 255 255;
+    --color-surface: 250 250 250;
+    --color-surface-hover: 244 244 245;
+    --color-border: 228 228 231;
+    --color-text: 24 24 27;
+    --color-text-muted: 113 113 122;
+    --color-primary: 132 204 22;
+    --color-primary-hover: 101 163 13;
+    --color-primary-text: 15 23 42;
+    --color-danger: 239 68 68;
+    --color-danger-hover: 220 38 38;
+    --color-success: 34 197 94;
+    --color-warning: 234 179 8;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.768 0.233 130.85);
+    --primary-foreground: oklch(0.145 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.768 0.233 130.85);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+
+    /* Extended tokens — contrast-safe UI (maps to shadcn-style semantics) */
+    --primary-hover: oklch(0.72 0.22 131);
+    --destructive-foreground: oklch(0.985 0 0);
+    --destructive-hover: oklch(0.52 0.22 27.325);
+    --destructive-text: oklch(0.48 0.2 27);
+    --text: var(--foreground);
+    --text-muted: var(--muted-foreground);
+    --text-subtle: oklch(0.52 0 0);
+    --bg: var(--background);
+    --surface: var(--card);
+    --surface-hover: color-mix(in oklch, var(--foreground) 6%, var(--background));
+    --accent-subtle: color-mix(in oklch, var(--primary) 14%, var(--background));
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.06);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.08);
+    --shadow: var(--shadow-md);
+    --transition-fast: 150ms;
+    --transition: 200ms;
+  }
+
+  .dark {
+    --color-bg: 9 9 11;
+    --color-surface: 24 24 27;
+    --color-surface-hover: 39 39 42;
+    --color-border: 39 39 42;
+    --color-text: 250 250 250;
+    --color-text-muted: 161 161 170;
+    --color-primary: 163 230 53;
+    --color-primary-hover: 132 204 22;
+    --color-primary-text: 15 23 42;
+    --color-danger: 248 113 113;
+    --color-danger-hover: 252 165 165;
+    --color-success: 74 222 128;
+    --color-warning: 250 204 21;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.841 0.238 128.85);
+    --primary-foreground: oklch(0.145 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+
+    --primary-hover: oklch(0.78 0.22 129);
+    --destructive-foreground: oklch(0.985 0 0);
+    --destructive-hover: oklch(0.62 0.2 22.216);
+    --destructive-text: oklch(0.75 0.15 22);
+    --text: var(--foreground);
+    --text-muted: var(--muted-foreground);
+    --text-subtle: oklch(0.58 0 0);
+    --bg: var(--background);
+    --surface: var(--card);
+    --surface-hover: color-mix(in oklch, var(--foreground) 8%, var(--background));
+    --accent-subtle: color-mix(in oklch, var(--primary) 18%, var(--background));
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.45);
+    --shadow: var(--shadow-md);
+    --transition-fast: 150ms;
+    --transition: 200ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    border-color: rgb(var(--color-border));
+  }
+
+  html {
+    color-scheme: light;
+    @apply font-sans;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply antialiased bg-background text-foreground;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+  .theme {
+    --font-sans: 'Geist Variable', sans-serif;
+  }
+  * {
+    @apply border-border outline-ring/50;
+  }
+}
+
+/* ── Reusable Component Classes ────────────────────────────────────── */
+@layer components {
+  /* Buttons — shared base (Tailwind v4: cannot @apply custom classes; use grouped selectors) */
+  .btn-primary,
+  .btn-ghost,
+  .btn-danger,
+  .btn-icon {
+    @apply relative inline-flex items-center justify-center gap-2
+           rounded-lg px-4 py-2 text-sm font-medium
+           transition-all duration-200 ease-out
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2
+           focus-visible:ring-[rgb(var(--color-primary))]
+           disabled:pointer-events-none disabled:opacity-50
+           select-none cursor-pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  .btn-primary:active:not(:disabled),
+  .btn-ghost:active:not(:disabled),
+  .btn-danger:active:not(:disabled),
+  .btn-icon:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* Primary button — fill-from-corner animation */
+  .btn-primary {
+    @apply isolate text-[var(--primary-foreground)]
+           bg-[var(--primary)]
+           overflow-hidden;
+  }
+  .btn-primary::before {
+    content: '';
+    @apply absolute inset-0 -z-10
+           bg-[var(--primary-hover)]
+           origin-bottom-left scale-0
+           transition-transform duration-300 ease-out
+           rounded-lg;
+  }
+  .btn-primary:hover::before {
+    transform: scale(1);
+  }
+
+  /* Ghost / secondary button — border invert on hover */
+  .btn-ghost {
+    @apply border border-[var(--border)]
+           text-[var(--foreground)]
+           bg-transparent
+           hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)]
+           hover:border-[var(--border)];
+  }
+
+  /* Danger button — subtle red */
+  .btn-danger {
+    @apply border
+           text-[rgb(var(--color-danger))]
+           bg-transparent
+           overflow-hidden z-0;
+  }
+  .btn-danger::before {
+    content: '';
+    @apply absolute inset-0 z-[-1]
+           bg-[rgb(var(--color-danger))]
+           origin-bottom-right scale-0
+           transition-transform duration-300 ease-out
+           rounded-lg;
+  }
+  .btn-danger:hover::before {
+    transform: scale(1);
+  }
+  .btn-danger:hover {
+    @apply text-white border-[rgb(var(--color-danger))];
+  }
+
+  /* Icon-only button */
+  .btn-icon {
+    @apply p-2 rounded-lg
+           text-[rgb(var(--color-text-muted))]
+           hover:text-[rgb(var(--color-text))]
+           hover:bg-[rgb(var(--color-surface-hover))];
+  }
+
+  /* Link-style button */
+  .btn-link {
+    @apply inline-flex items-center gap-1 text-sm font-medium
+           text-[rgb(var(--color-primary))]
+           hover:text-[rgb(var(--color-primary-hover))]
+           transition-colors duration-200
+           focus-visible:outline-none focus-visible:ring-2
+           focus-visible:ring-[rgb(var(--color-primary))]
+           focus-visible:rounded;
+  }
+
+  /* Input fields */
+  .input {
+    @apply w-full rounded-lg border px-3 py-2 text-sm
+           bg-[rgb(var(--color-bg))]
+           text-[rgb(var(--color-text))]
+           placeholder:text-[rgb(var(--color-text-muted))]
+           transition-colors duration-200
+           focus:outline-none focus:ring-2
+           focus:ring-[rgb(var(--color-primary))]
+           focus:border-transparent
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .select {
+    @apply w-full rounded-lg border px-3 py-2 text-sm appearance-none bg-no-repeat pr-8 cursor-pointer
+           bg-[rgb(var(--color-bg))]
+           text-[rgb(var(--color-text))]
+           placeholder:text-[rgb(var(--color-text-muted))]
+           transition-colors duration-200
+           focus:outline-none focus:ring-2
+           focus:ring-[rgb(var(--color-primary))]
+           focus:border-transparent
+           disabled:opacity-50 disabled:cursor-not-allowed;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.5rem center;
+    background-size: 1rem;
+  }
+
+  /* Card */
+  .card {
+    @apply rounded-xl border bg-[rgb(var(--color-surface))] p-6;
+  }
+
+  /* Badge / tag pill */
+  .badge-default {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium
+           border transition-colors
+           bg-[rgb(var(--color-surface))] text-[rgb(var(--color-text-muted))];
+  }
+  .badge-success {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium
+           border transition-colors
+           border-emerald-200 bg-emerald-50 text-emerald-700
+           dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-400;
+  }
+  .badge-warning {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium
+           border transition-colors
+           border-amber-200 bg-amber-50 text-amber-700
+           dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400;
+  }
+  .badge-danger {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium
+           border transition-colors
+           border-red-200 bg-red-50 text-red-700
+           dark:border-red-800 dark:bg-red-950 dark:text-red-400;
+  }
+
+  /* Table */
+  .table-container {
+    @apply w-full overflow-x-auto rounded-xl border;
+  }
+  .table {
+    @apply w-full text-sm;
+  }
+  .table thead {
+    @apply bg-[rgb(var(--color-surface))];
+  }
+  .table th {
+    @apply px-4 py-3 text-left text-xs font-medium uppercase tracking-wider
+           text-[rgb(var(--color-text-muted))];
+  }
+  .table td {
+    @apply px-4 py-3 whitespace-nowrap;
+  }
+  .table tbody tr {
+    @apply border-t transition-colors duration-150
+           hover:bg-[rgb(var(--color-surface-hover))];
+  }
+}
+
+/* ── Animations ────────────────────────────────────────────────────── */
+@layer utilities {
+  @keyframes spinner {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .animate-spin-slow {
+    animation: spinner 0.8s linear infinite;
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .animate-fade-in {
+    animation: fade-in 0.3s ease-out;
+  }
+
+  @keyframes pulse-subtle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+  .animate-pulse-subtle {
+    animation: pulse-subtle 1.5s ease-in-out infinite;
+  }
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────────── */
+@layer base {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-zinc-300 dark:bg-zinc-700 rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-zinc-400 dark:bg-zinc-600;
+  }
+}
+
+/* prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

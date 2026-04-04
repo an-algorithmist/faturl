@@ -11,8 +11,8 @@
  * │ /login                       │ LoginPage            │ No            │ None (Keycloak redirect)             │
  * │ /app/unlock/:code            │ UnlockPage           │ No            │ usePreview, useUnlockLink            │
  * │ /app/preview/:code           │ LinkPreviewPage      │ No            │ usePreview                           │
+ * │ /app                         │ HomePage             │ Yes           │ useCreateLink                        │
  * │ /app/links                   │ LinkListPage         │ Yes           │ useLinks, useBatchClickCounts        │
- * │ /app/links/new               │ LinkFormPage         │ Yes           │ useCreateLink                        │
  * │ /app/links/bin               │ LinkBinPage          │ Yes           │ useLinks (deleted)                   │
  * │ /app/links/:code             │ LinkDetailPage       │ Yes           │ useLink                              │
  * │ /app/links/:code/edit        │ LinkFormPage         │ Yes           │ useLink, useUpdateLink               │
@@ -31,6 +31,7 @@ import LinkBinPage from '../pages/links/LinkBinPage'
 import UnlockPage from '../pages/unlock/UnlockPage'
 import LinkPreviewPage from '../pages/preview/LinkPreviewPage'
 import LinkAnalyticsPage from '../pages/analytics/LinkAnalyticsPage'
+import HomePage from '../pages/HomePage'
 
 export const router = createBrowserRouter([
   {
@@ -56,12 +57,12 @@ export const router = createBrowserRouter([
     ),
     children: [
       {
-        path: '/app/links',
-        element: <LinkListPage />,
+        path: '/app',
+        element: <HomePage />,
       },
       {
-        path: '/app/links/new',
-        element: <LinkFormPage />,
+        path: '/app/links',
+        element: <LinkListPage />,
       },
       {
         path: '/app/links/bin',
@@ -83,10 +84,10 @@ export const router = createBrowserRouter([
   },
   {
     path: '/',
-    element: <Navigate to="/app/links" replace />,
+    element: <Navigate to="/app" replace />,
   },
   {
     path: '*',
-    element: <Navigate to="/app/links" replace />,
+    element: <Navigate to="/app" replace />,
   },
 ])

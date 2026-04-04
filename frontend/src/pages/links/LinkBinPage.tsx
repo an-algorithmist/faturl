@@ -82,29 +82,34 @@ export default function LinkBinPage() {
 
   return (
     <main>
-      <header style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
-        <h1>Recycle Bin</h1>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <RouterLink to="/app/links">← My Links</RouterLink>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
+        <h1 className="text-2xl font-bold tracking-tight">Recycle Bin</h1>
+        <div className="flex gap-2">
+          <RouterLink to="/app/links" className="btn-ghost">
+            ← My Links
+          </RouterLink>
           <button
             type="button"
             onClick={handleEmptyBin}
             disabled={emptyBinMutation.isPending || links.length === 0}
+            className="btn-danger"
           >
             {emptyBinMutation.isPending ? 'Emptying…' : 'Empty Bin'}
           </button>
         </div>
       </header>
 
-      <p>
+      <p className="text-sm text-[rgb(var(--color-text-muted))] mb-6">
         Links in the bin are auto-purged 7 days after deletion. Restore a link to make it active
         again.
       </p>
 
       {emptyBinMutation.isError && (
-        <p role="alert">
-          Failed to empty bin: {(emptyBinMutation.error as unknown as ApiError)?.message}
-        </p>
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 mb-4 dark:border-red-900 dark:bg-red-950" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-400">
+            Failed to empty bin: {(emptyBinMutation.error as unknown as ApiError)?.message}
+          </p>
+        </div>
       )}
 
       {links.length === 0 ? (
@@ -118,7 +123,7 @@ export default function LinkBinPage() {
             pendingCode={pendingCode}
           />
           <nav
-            style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '16px' }}
+            className="flex items-center justify-between gap-4 mt-6"
             aria-label="Pagination"
           >
             <button
@@ -131,10 +136,11 @@ export default function LinkBinPage() {
                   return next
                 })
               }
+              className="btn-ghost"
             >
-              Previous
+              ← Previous
             </button>
-            <span>
+            <span className="text-sm text-[rgb(var(--color-text-muted))]">
               Page {pagination.page} of {pagination.total_pages} ({pagination.total_items} total)
             </span>
             <button
@@ -147,8 +153,9 @@ export default function LinkBinPage() {
                   return next
                 })
               }
+              className="btn-ghost"
             >
-              Next
+              Next →
             </button>
           </nav>
         </>

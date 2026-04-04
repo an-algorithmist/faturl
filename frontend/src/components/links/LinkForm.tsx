@@ -2,12 +2,14 @@
  * LinkForm.tsx
  * Responsibility : Controlled form for creating and editing links — no API calls
  * Props          : initialValues, isPasswordProtected (edit mode only), onSubmit, isSubmitting, submitError
- * Dependencies   : types, lib/utils
+ * Dependencies   : types, lib/utils, shadcn/ui
  */
 
 import { useState, type FormEvent } from 'react'
 import type { ApiError, CreateLinkDto, UpdateLinkDto } from '../../types'
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from '../../lib/utils'
+import Input from '../ui/Input'
+import Button from '../ui/Button'
 
 interface LinkFormProps {
   /** Pre-populate fields in edit mode. Omit for create mode. */
@@ -118,70 +120,82 @@ export default function LinkForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div>
-        <label htmlFor="long_url">
-          Destination URL {!isEditMode && <span aria-hidden="true">*</span>}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      {/* Destination URL */}
+      <div className="space-y-1.5">
+        <label htmlFor="long_url" className="text-xs font-medium text-[rgb(var(--color-text-muted))]">
+          Destination URL{' '}
+          {!isEditMode && (
+            <span className="text-[rgb(var(--color-danger))]" aria-hidden="true">
+              *
+            </span>
+          )}
         </label>
-        <br />
-        <input
+        <Input
           id="long_url"
           type="url"
           value={form.long_url}
           onChange={(e) => set('long_url', e.target.value)}
           placeholder="https://example.com/very/long/path"
-          style={{ width: '100%' }}
           disabled={isSubmitting}
+          aria-invalid={!!validationErrors.long_url}
         />
         {validationErrors.long_url && (
-          <p role="alert" style={{ marginTop: '4px' }}>
+          <p role="alert" className="text-xs text-[rgb(var(--color-danger))]">
             {validationErrors.long_url}
           </p>
         )}
       </div>
 
-      <div>
-        <label htmlFor="expires_at">Expires at (optional)</label>
-        <br />
-        <input
-          id="expires_at"
-          type="datetime-local"
-          value={form.expires_at}
-          onChange={(e) => set('expires_at', e.target.value)}
-          disabled={isSubmitting}
-        />
-        {validationErrors.expires_at && (
-          <p role="alert" style={{ marginTop: '4px' }}>
-            {validationErrors.expires_at}
-          </p>
-        )}
+      {/* Optional fields */}
+      <div className="grid grid-cols-1 gap-4">
+        <div className="space-y-1.5">
+          <label htmlFor="expires_at" className="text-xs font-medium text-[rgb(var(--color-text-muted))]">
+            Expires at (optional)
+          </label>
+          <Input
+            id="expires_at"
+            type="datetime-local"
+            value={form.expires_at}
+            onChange={(e) => set('expires_at', e.target.value)}
+            disabled={isSubmitting}
+            aria-invalid={!!validationErrors.expires_at}
+          />
+          {validationErrors.expires_at && (
+            <p role="alert" className="text-xs text-[rgb(var(--color-danger))]">
+              {validationErrors.expires_at}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="max_clicks" className="text-xs font-medium text-[rgb(var(--color-text-muted))]">
+            Max clicks (optional)
+          </label>
+          <Input
+            id="max_clicks"
+            type="number"
+            min={1}
+            value={form.max_clicks}
+            onChange={(e) => set('max_clicks', e.target.value)}
+            placeholder="Unlimited"
+            disabled={isSubmitting}
+            aria-invalid={!!validationErrors.max_clicks}
+          />
+          {validationErrors.max_clicks && (
+            <p role="alert" className="text-xs text-[rgb(var(--color-danger))]">
+              {validationErrors.max_clicks}
+            </p>
+          )}
+        </div>
       </div>
 
-      <div>
-        <label htmlFor="max_clicks">Max clicks (optional)</label>
-        <br />
-        <input
-          id="max_clicks"
-          type="number"
-          min={1}
-          value={form.max_clicks}
-          onChange={(e) => set('max_clicks', e.target.value)}
-          placeholder="Unlimited"
-          disabled={isSubmitting}
-        />
-        {validationErrors.max_clicks && (
-          <p role="alert" style={{ marginTop: '4px' }}>
-            {validationErrors.max_clicks}
-          </p>
-        )}
-      </div>
-
-      <div>
-        <label htmlFor="password">
+      {/* Password */}
+      <div className="space-y-1.5">
+        <label htmlFor="password" className="text-xs font-medium text-[rgb(var(--color-text-muted))]">
           {isEditMode ? 'New password (leave blank to keep current)' : 'Password (optional)'}
         </label>
-        <br />
-        <input
+        <Input
           id="password"
           type="password"
           value={form.password}
@@ -192,71 +206,87 @@ export default function LinkForm({
       </div>
 
       {isEditMode && isPasswordProtected && (
-        <div>
-          <label>
-            <input
-              type="checkbox"
-              checked={form.remove_password}
-              onChange={(e) => {
-                set('remove_password', e.target.checked)
-                if (e.target.checked) set('password', '')
-              }}
-              disabled={isSubmitting}
-            />
-            {' '}Remove password protection
-          </label>
-        </div>
+        <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={form.remove_password}
+            onChange={(e) => {
+              set('remove_password', e.target.checked)
+              if (e.target.checked) set('password', '')
+            }}
+            disabled={isSubmitting}
+            className="h-4 w-4 rounded border accent-[rgb(var(--color-primary))]"
+          />
+          Remove password protection
+        </label>
       )}
 
-      <div>
-        <label htmlFor="tags">Tags (comma-separated, optional)</label>
-        <br />
-        <input
+      {/* Tags */}
+      <div className="space-y-1.5">
+        <label htmlFor="tags" className="text-xs font-medium text-[rgb(var(--color-text-muted))]">
+          Tags (comma-separated, optional)
+        </label>
+        <Input
           id="tags"
           type="text"
           value={form.tags}
           onChange={(e) => set('tags', e.target.value)}
           placeholder="marketing, q1-campaign"
           disabled={isSubmitting}
+          aria-invalid={!!validationErrors.tags}
         />
         {validationErrors.tags && (
-          <p role="alert" style={{ marginTop: '4px' }}>
+          <p role="alert" className="text-xs text-[rgb(var(--color-danger))]">
             {validationErrors.tags}
           </p>
         )}
       </div>
 
-      <div>
-        <label>
-          <input
-            type="checkbox"
-            checked={form.is_active}
-            onChange={(e) => set('is_active', e.target.checked)}
-            disabled={isSubmitting}
-          />
-          {' '}Active
-        </label>
-      </div>
+      {/* Active toggle */}
+      <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={form.is_active}
+          onChange={(e) => set('is_active', e.target.checked)}
+          disabled={isSubmitting}
+          className="h-4 w-4 rounded border accent-[rgb(var(--color-primary))]"
+        />
+        Active
+      </label>
 
+      {/* Submit error */}
       {submitError && (
-        <p role="alert">
-          {submitError.statusCode === 409 && (submitError as ApiError & { existing_code?: string }).existing_code
-            ? `This URL is already shortened as ${(submitError as ApiError & { existing_code?: string }).existing_code}.`
-            : submitError.statusCode === 409 && (submitError as ApiError & { current_click_count?: number }).current_click_count != null
-              ? `Cannot set max clicks below the current count (${(submitError as ApiError & { current_click_count?: number }).current_click_count}).`
-              : submitError.message}
-          {submitError.errors &&
-            Object.entries(submitError.errors).map(([field, msgs]) => (
-              <span key={field}> {field}: {msgs.join(', ')}</span>
-            ))}
-        </p>
+        <div
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950"
+          role="alert"
+        >
+          <p className="text-sm text-red-700 dark:text-red-400">
+            {submitError.statusCode === 409 &&
+            (submitError as ApiError & { existing_code?: string }).existing_code
+              ? `This URL is already shortened as ${(submitError as ApiError & { existing_code?: string }).existing_code}.`
+              : submitError.statusCode === 409 &&
+                  (submitError as ApiError & { current_click_count?: number }).current_click_count != null
+                ? `Cannot set max clicks below the current count (${(submitError as ApiError & { current_click_count?: number }).current_click_count}).`
+                : submitError.message}
+            {submitError.errors &&
+              Object.entries(submitError.errors).map(([field, msgs]) => (
+                <span key={field}>
+                  {' '}
+                  {field}: {msgs.join(', ')}
+                </span>
+              ))}
+          </p>
+        </div>
       )}
 
-      <div>
-        <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving…' : isEditMode ? 'Save changes' : 'Create link'}
-        </button>
-      </div>
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={isSubmitting}
+        className="w-full sm:w-auto"
+      >
+        {isSubmitting ? 'Saving…' : isEditMode ? 'Save changes' : 'Shorten URL'}
+      </Button>
     </form>
   )
 }

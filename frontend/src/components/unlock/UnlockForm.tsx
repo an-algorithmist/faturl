@@ -38,23 +38,31 @@ export default function UnlockForm({ onSubmit, isSubmitting, errorStatusCode }: 
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <label htmlFor="unlock-password">Password</label>
-      <input
-        id="unlock-password"
-        type="password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        placeholder="Enter the link password"
-        autoFocus
-        disabled={isSubmitting || isTerminalError(errorStatusCode)}
-      />
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div>
+        <label htmlFor="unlock-password" className="block text-sm font-medium mb-1.5">Password</label>
+        <input
+          id="unlock-password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Enter the link password"
+          autoFocus
+          disabled={isSubmitting || isTerminalError(errorStatusCode)}
+          className="input"
+        />
+      </div>
 
-      {message && <p role="alert">{message}</p>}
+      {message && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950" role="alert">
+          <p className="text-sm text-red-700 dark:text-red-400">{message}</p>
+        </div>
+      )}
 
       <button
         type="submit"
         disabled={isSubmitting || !password || isTerminalError(errorStatusCode)}
+        className="btn-primary"
       >
         {isSubmitting ? 'Verifying…' : 'Unlock'}
       </button>

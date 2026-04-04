@@ -1,81 +1,89 @@
-/**
- * AnalyticsLocations.tsx
- * Responsibility : Renders countries as a bar chart + nested cities table
- * Props          : data: AnalyticsLocations
- * Dependencies   : types, recharts
- */
-
-import { Fragment } from 'react'
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-} from 'recharts'
+import { Globe, ChevronDown, ChevronRight } from 'lucide-react'
+import { useState } from 'react'
 import type { AnalyticsLocations } from '../../types'
+import Card, { CardHeader, CardTitle } from '../ui/Card'
+import EmptyState from '../common/EmptyState'
 
 interface AnalyticsLocationsProps {
   data: AnalyticsLocations
 }
 
 export default function AnalyticsLocationsTable({ data }: AnalyticsLocationsProps) {
-  const chartData = data.countries.map((c) => ({
-    country: c.country,
-    total_clicks: c.total_clicks,
-  }))
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const max = data.countries[0]?.total_clicks ?? 1
 
   return (
-    <section>
-      <h2>Locations</h2>
+    <Card padding="md">
+      <CardHeader>
+        <CardTitle>
+          <span className="flex items-center gap-1.5">
+            <Globe size={13} />
+            Locations
+          </span>
+        </CardTitle>
+      </CardHeader>
 
       {data.countries.length === 0 ? (
-        <p>No location data for this period.</p>
+        <EmptyState message="No location data for this period" />
       ) : (
-        <>
-          <ResponsiveContainer width="100%" height={Math.max(200, data.countries.length * 40)}>
-            <BarChart data={chartData} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis type="number" />
-              <YAxis dataKey="country" type="category" width={120} tick={{ fontSize: 12 }} />
-              <Tooltip />
-              <Bar dataKey="total_clicks" fill="#8884d8" name="Total clicks" />
-            </BarChart>
-          </ResponsiveContainer>
-
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '16px' }}>
+        <div className="rounded-[var(--radius)] overflow-hidden" style={{ border: '1px solid var(--border)' }}>
+          <table className="w-full text-xs">
             <thead>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '8px 4px' }}>Country</th>
-                <th style={{ textAlign: 'left', padding: '8px 4px' }}>City</th>
-                <th style={{ textAlign: 'right', padding: '8px 4px' }}>Clicks</th>
+              <tr style={{ background: 'var(--surface-hover)', borderBottom: '1px solid var(--border)' }}>
+                <th className="text-left px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Country</th>
+                <th className="text-right px-3 py-2 font-medium" style={{ color: 'var(--text-muted)' }}>Clicks</th>
               </tr>
             </thead>
             <tbody>
               {data.countries.map((country) => (
-                <Fragment key={country.country}>
-                  <tr>
-                    <td
-                      style={{ padding: '8px 4px', fontWeight: 'bold' }}
-                      colSpan={2}
-                    >
-                      {country.country}
+                <>
+                  <tr
+                    key={country.country}
+                    className="cursor-pointer"
+                    style={{ borderTop: '1px solid var(--border)' }}
+                    onClick={() => setExpanded(expanded === country.country ? null : country.country)}
+                  >
+                    <td className="px-3 py-2">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5">
+                          {country.cities.length > 0 ? (
+                            expanded === country.country
+                              ? <ChevronDown size={11} style={{ color: 'var(--text-subtle)' }} />
+                              : <ChevronRight size={11} style={{ color: 'var(--text-subtle)' }} />
+                          ) : (
+                            <span className="w-[11px]" />
+                          )}
+                          <span style={{ color: 'var(--text)' }}>{country.country}</span>
+                        </div>
+                        <div className="h-0.5 rounded-full ml-4" style={{ background: 'var(--border)' }}>
+                          <div
+                            className="h-0.5 rounded-full"
+                            style={{
+                              background: 'var(--primary)',
+                              width: `${Math.round((country.total_clicks / max) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
                     </td>
-                    <td style={{ padding: '8px 4px', textAlign: 'right', fontWeight: 'bold' }}>
-                      {country.total_clicks.toLocaleString()}
-                    </td>
+                    <td className="px-3 py-2 text-right font-medium">{country.total_clicks.toLocaleString()}</td>
                   </tr>
-                  {country.cities.map((city) => (
-                    <tr key={`${country.country}-${city.city}`}>
-                      <td style={{ padding: '4px 4px' }} />
-                      <td style={{ padding: '4px 4px', paddingLeft: '24px' }}>{city.city}</td>
-                      <td style={{ padding: '4px 4px', textAlign: 'right' }}>
+                  {expanded === country.country && country.cities.map((city) => (
+                    <tr key={city.city} style={{ borderTop: '1px solid var(--border)', background: 'var(--bg-subtle)' }}>
+                      <td className="px-3 py-1.5 pl-8" style={{ color: 'var(--text-muted)' }}>
+                        {city.city}
+                      </td>
+                      <td className="px-3 py-1.5 text-right" style={{ color: 'var(--text-muted)' }}>
                         {city.clicks.toLocaleString()}
                       </td>
                     </tr>
                   ))}
-                </Fragment>
+                </>
               ))}
             </tbody>
           </table>
-        </>
+        </div>
       )}
-    </section>
+    </Card>
   )
 }

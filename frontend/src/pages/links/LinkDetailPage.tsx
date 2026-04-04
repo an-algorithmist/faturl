@@ -28,7 +28,7 @@ export default function LinkDetailPage() {
 
   return (
     <main>
-      <h1>Link Details</h1>
+      <h1 className="text-2xl font-bold tracking-tight mb-6">Link Details</h1>
       <LinkDetail item={data} clickCount={clickCount} />
     </main>
   )

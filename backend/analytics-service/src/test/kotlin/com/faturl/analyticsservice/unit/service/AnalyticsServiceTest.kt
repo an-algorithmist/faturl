@@ -20,6 +20,7 @@ import com.faturl.analyticsservice.repository.DeviceTypeProjection
 import com.faturl.analyticsservice.repository.LinkClickTotalRepository
 import com.faturl.analyticsservice.repository.LocationProjection
 import com.faturl.analyticsservice.repository.OsProjection
+import com.faturl.analyticsservice.repository.ReferrerProjection
 import com.faturl.analyticsservice.repository.ReferrerDetailProjection
 import com.faturl.analyticsservice.repository.SummaryProjection
 import com.faturl.analyticsservice.repository.TimeseriesProjection
@@ -32,7 +33,9 @@ import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.time.Instant
 import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 class AnalyticsServiceTest {
@@ -61,14 +64,32 @@ class AnalyticsServiceTest {
             every { getTotalClicks() } returns 100L
             every { getUniqueClicks() } returns 60L
         }
+        val topReferrer = mockk<ReferrerProjection> {
+            every { getReferrer() } returns "https://google.com"
+            every { getClicks() } returns 40L
+        }
+        val topCountry = mockk<CountryProjection> {
+            every { getCountry() } returns "US"
+            every { getClicks() } returns 25L
+        }
+        val topDevice = mockk<DeviceTypeProjection> {
+            every { getDeviceType() } returns "desktop"
+            every { getClicks() } returns 20L
+        }
         every { ownershipValidator.validate(code, userId, token) } returns owner
         every { clickEventRepository.findSummary(code, yesterday, now) } returns summaryProjection
+        every { clickEventRepository.findTopReferrers(code, yesterday, now) } returns listOf(topReferrer)
+        every { clickEventRepository.findTopCountries(code, yesterday, now) } returns listOf(topCountry)
+        every { clickEventRepository.findTopDeviceTypes(code, yesterday, now) } returns listOf(topDevice)
 
         val result = sut.getSummary(code, query, userId, token)
 
         assertEquals(100L, result.totalClicks)
         assertEquals(60L, result.uniqueClicks)
         assertEquals(code, result.code)
+        assertEquals("https://google.com", result.topReferrers[0].referrer)
+        assertEquals("US", result.topCountries[0].country)
+        assertEquals("desktop", result.topDevices[0].deviceType)
     }
 
     @Test
@@ -82,7 +103,6 @@ class AnalyticsServiceTest {
 
     @Test
     fun `getSummary propagates ForbiddenException for binned link`() {
-        val binnedOwner = LinkOwner(code = code, userId = userId, createdAt = yesterday, deletedAt = yesterday)
         every { ownershipValidator.validate(code, userId, token) } throws ForbiddenException("Link is in the recycle bin.")
 
         assertThrows<ForbiddenException> {
@@ -94,8 +114,9 @@ class AnalyticsServiceTest {
 
     @Test
     fun `getTimeseries returns buckets for daily granularity`() {
+        val bucketInstant = Instant.parse("2026-03-13T00:00:00Z")
         val bucket = mockk<TimeseriesProjection> {
-            every { getBucket() } returns yesterday
+            every { getBucket() } returns bucketInstant
             every { getTotalClicks() } returns 25L
             every { getUniqueClicks() } returns 15L
         }
@@ -108,6 +129,7 @@ class AnalyticsServiceTest {
 
         assertEquals(1, result.data.size)
         assertEquals(25L, result.data[0].totalClicks)
+        assertEquals(bucketInstant.atOffset(ZoneOffset.UTC), result.data[0].bucket)
         assertEquals(Granularity.DAILY, result.granularity)
     }
 
@@ -143,9 +165,9 @@ class AnalyticsServiceTest {
 
         val result = sut.getLocations(code, query, userId, token)
 
-        assertEquals(1, result.locations.size)
-        assertEquals("US", result.locations[0].country)
-        assertEquals("San Francisco", result.locations[0].city)
+        assertEquals(1, result.countries.size)
+        assertEquals("US", result.countries[0].country)
+        assertEquals("San Francisco", result.countries[0].cities[0].city)
     }
 
     // ── getDevices ────────────────────────────────────────────────────────────
@@ -208,8 +230,8 @@ class AnalyticsServiceTest {
 
         val result = sut.getBatchClicks(listOf(code), userId)
 
-        assertEquals(1, result.results.size)
-        assertEquals(120L, result.results[0].totalClicks)
+        assertEquals(1, result.clickCounts.size)
+        assertEquals(120L, result.clickCounts[code]?.total)
     }
 
     @Test
@@ -220,7 +242,7 @@ class AnalyticsServiceTest {
 
         val result = sut.getBatchClicks(listOf("xxxxxxxx"), userId)
 
-        assertEquals(0, result.results.size)
+        assertEquals(0, result.clickCounts.size)
     }
 
     // ── ownership validation ──────────────────────────────────────────────────

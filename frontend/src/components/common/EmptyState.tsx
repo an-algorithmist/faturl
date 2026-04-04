@@ -9,5 +9,9 @@ interface EmptyStateProps {
 }
 
 export default function EmptyState({ message }: EmptyStateProps) {
-  return <p>{message}</p>
+  return (
+    <div className="flex items-center justify-center py-6">
+      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{message}</p>
+    </div>
+  )
 }

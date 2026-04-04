@@ -13,6 +13,7 @@ import { Toaster } from 'react-hot-toast'
 import { queryClient } from './lib/utils'
 import { router } from './router'
 import useAuthStore from './store/auth.store'
+import './index.css'
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {
@@ -36,10 +37,12 @@ useAuthStore
   .catch((err: unknown) => {
     // Keycloak init failed (network error, misconfiguration) — render a minimal error screen
     createRoot(rootElement).render(
-      <main style={{ padding: '32px' }}>
-        <h1>Authentication service unavailable</h1>
-        <p>Could not connect to Keycloak. Please check your configuration and try again.</p>
-        <pre>{err instanceof Error ? err.message : String(err)}</pre>
+      <main className="flex min-h-screen items-center justify-center p-8">
+        <div className="text-center max-w-md">
+          <h1 className="text-2xl font-bold tracking-tight mb-2">Authentication service unavailable</h1>
+          <p className="text-sm text-zinc-500 mb-4">Could not connect to Keycloak. Please check your configuration and try again.</p>
+          <pre className="text-xs text-red-500 bg-red-50 dark:bg-red-950 rounded-lg p-3 overflow-auto">{err instanceof Error ? err.message : String(err)}</pre>
+        </div>
       </main>,
     )
   })

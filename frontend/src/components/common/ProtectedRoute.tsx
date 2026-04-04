@@ -29,7 +29,7 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
   }
 
   if (requiredRole && !keycloak.hasRealmRole(requiredRole)) {
-    return <Navigate to="/app/links" replace />
+    return <Navigate to="/app" replace />
   }
 
   return <>{children}</>

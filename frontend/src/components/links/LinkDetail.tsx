@@ -5,7 +5,7 @@
  * Dependencies   : types, lib/utils, react-router-dom
  */
 
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link as RouterLink } from 'react-router-dom'
 import type { Link } from '../../types'
 import { formatDate } from '../../lib/utils'
 import { copyToClipboard } from '../../lib/clipboard'
@@ -19,86 +19,83 @@ export default function LinkDetail({ item, clickCount }: LinkDetailProps) {
   const navigate = useNavigate()
 
   return (
-    <section>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-        <button type="button" onClick={() => navigate(-1)}>
+    <section className="animate-fade-in">
+      <div className="flex flex-wrap gap-2 mb-6">
+        <RouterLink to="/app/links" className="btn-ghost">
           ← Back
-        </button>
+        </RouterLink>
         {!item.deleted_at && (
           <>
-            <button type="button" onClick={() => navigate(`/app/links/${item.code}/edit`)}>
+            <button type="button" onClick={() => navigate(`/app/links/${item.code}/edit`)} className="btn-ghost">
               Edit
             </button>
-            <button type="button" onClick={() => navigate(`/app/links/${item.code}/analytics`)}>
+            <button type="button" onClick={() => navigate(`/app/links/${item.code}/analytics`)} className="btn-primary">
               Analytics
             </button>
           </>
         )}
       </div>
 
-      <dl>
-        <dt>Code</dt>
-        <dd>
-          <code>{item.code}</code>
-        </dd>
+      <div className="card">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <DetailRow label="Code">
+            <code className="rounded bg-[rgb(var(--color-surface-hover))] px-2 py-0.5 text-sm font-mono">{item.code}</code>
+          </DetailRow>
 
-        <dt>Short URL</dt>
-        <dd style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <a href={item.short_url} target="_blank" rel="noreferrer">
-            {item.short_url}
-          </a>
-          <button type="button" onClick={() => void copyToClipboard(item.short_url)}>
-            Copy
-          </button>
-        </dd>
+          <DetailRow label="Short URL">
+            <div className="flex items-center gap-2">
+              <a href={item.short_url} target="_blank" rel="noreferrer" className="btn-link text-sm">
+                {item.short_url}
+              </a>
+              <button type="button" onClick={() => void copyToClipboard(item.short_url)} className="btn-icon !p-1" aria-label="Copy short URL">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              </button>
+            </div>
+          </DetailRow>
 
-        <dt>Destination URL</dt>
-        <dd style={{ wordBreak: 'break-all' }}>{item.long_url}</dd>
+          <DetailRow label="Destination URL" full>
+            <span className="break-all text-sm">{item.long_url}</span>
+          </DetailRow>
 
-        <dt>Status</dt>
-        <dd>
-          {item.deleted_at
-            ? 'In bin (soft-deleted)'
-            : item.is_active
-              ? 'Active'
-              : 'Disabled'}
-        </dd>
+          <DetailRow label="Status">
+            <span className={item.deleted_at ? 'badge-danger' : item.is_active ? 'badge-success' : 'badge-warning'}>
+              {item.deleted_at ? 'In bin' : item.is_active ? 'Active' : 'Disabled'}
+            </span>
+          </DetailRow>
 
-        <dt>Password protected</dt>
-        <dd>{item.is_password_protected ? 'Yes' : 'No'}</dd>
+          <DetailRow label="Password protected">
+            {item.is_password_protected ? 'Yes' : 'No'}
+          </DetailRow>
 
-        <dt>Tags</dt>
-        <dd>{item.tags.length > 0 ? item.tags.join(', ') : '—'}</dd>
+          <DetailRow label="Tags">
+            {item.tags.length > 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {item.tags.map((tag) => (
+                  <span key={tag} className="badge-default">{tag}</span>
+                ))}
+              </div>
+            ) : '—'}
+          </DetailRow>
 
-        <dt>Expires at</dt>
-        <dd>{formatDate(item.expires_at)}</dd>
+          <DetailRow label="Expires at">{formatDate(item.expires_at)}</DetailRow>
+          <DetailRow label="Total clicks">{clickCount != null ? clickCount.toLocaleString() : '—'}</DetailRow>
+          <DetailRow label="Max clicks">{item.max_clicks ?? 'Unlimited'}</DetailRow>
+          <DetailRow label="Created at">{formatDate(item.created_at)}</DetailRow>
+          <DetailRow label="Last updated">{formatDate(item.updated_at)}</DetailRow>
 
-        <dt>Total clicks</dt>
-        <dd>{clickCount != null ? clickCount.toLocaleString() : '—'}</dd>
-
-        <dt>Max clicks</dt>
-        <dd>{item.max_clicks ?? 'Unlimited'}</dd>
-
-        <dt>Created at</dt>
-        <dd>{formatDate(item.created_at)}</dd>
-
-        <dt>Last updated</dt>
-        <dd>{formatDate(item.updated_at)}</dd>
-
-        {item.deleted_at && (
-          <>
-            <dt>Deleted at</dt>
-            <dd>{formatDate(item.deleted_at)}</dd>
-          </>
-        )}
-
-        {item.auto_purge_at && (
-          <>
-            <dt>Auto-purge at</dt>
-            <dd>{formatDate(item.auto_purge_at)}</dd>
-          </>
-        )}
-      </dl>
+          {item.deleted_at && <DetailRow label="Deleted at">{formatDate(item.deleted_at)}</DetailRow>}
+          {item.auto_purge_at && <DetailRow label="Auto-purge at">{formatDate(item.auto_purge_at)}</DetailRow>}
+        </dl>
+      </div>
     </section>
+  )
+}
+
+function DetailRow({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) {
+  return (
+    <div className={full ? 'sm:col-span-2' : ''}>
+      <dt className="text-xs font-medium uppercase tracking-wider text-[rgb(var(--color-text-muted))] mb-1">{label}</dt>
+      <dd className="text-sm">{children}</dd>
+    </div>
   )
 }

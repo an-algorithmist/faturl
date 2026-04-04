@@ -7,12 +7,16 @@
 
 package com.faturl.analyticsservice.integration
 
-import com.faturl.analyticsservice.api.dto.BatchClicksQuery
+import com.faturl.analyticsservice.api.dto.BatchClicksResponse
+import com.faturl.analyticsservice.api.dto.ClickCountEntry
+import com.faturl.analyticsservice.api.dto.SummaryPeriod
+import com.faturl.analyticsservice.api.dto.SummaryResponse
+import com.faturl.analyticsservice.api.dto.TopCountryItem
+import com.faturl.analyticsservice.api.dto.TopDeviceItem
+import com.faturl.analyticsservice.api.dto.TopReferrerItem
 import com.faturl.analyticsservice.domain.LinkOwner
 import com.faturl.analyticsservice.repository.LinkOwnerRepository
 import com.faturl.analyticsservice.service.AnalyticsService
-import com.faturl.analyticsservice.api.dto.BatchClicksResponse
-import com.faturl.analyticsservice.api.dto.SummaryResponse
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
 import org.junit.jupiter.api.BeforeEach
@@ -20,19 +24,19 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.http.MediaType
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import org.springframework.test.web.servlet.post
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.utility.DockerImageName
+import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 @SpringBootTest
@@ -70,8 +74,10 @@ class AnalyticsControllerIntegrationTest {
 
     private val userId = UUID.randomUUID()
     private val code = "abc12345"
-    private val from = OffsetDateTime.now().minusDays(7)
-    private val to = OffsetDateTime.now()
+    private val fromDate = LocalDate.now().minusDays(7)
+    private val toDate = LocalDate.now()
+    private val from = fromDate.atStartOfDay().atOffset(ZoneOffset.UTC)
+    private val to = toDate.atTime(23, 59, 59).atOffset(ZoneOffset.UTC)
 
     @BeforeEach
     fun setup() {
@@ -87,10 +93,12 @@ class AnalyticsControllerIntegrationTest {
     fun `GET summary returns 200 for authenticated owner`() {
         val response = SummaryResponse(
             code = code,
+            period = SummaryPeriod(from = from, to = to),
             totalClicks = 100L,
             uniqueClicks = 60L,
-            from = from,
-            to = to
+            topReferrers = listOf(TopReferrerItem(referrer = "https://google.com", clicks = 25L)),
+            topCountries = listOf(TopCountryItem(country = "US", clicks = 20L)),
+            topDevices = listOf(TopDeviceItem(deviceType = "desktop", clicks = 18L))
         )
         every {
             analyticsService.getSummary(any(), any(), any(), any())
@@ -101,21 +109,24 @@ class AnalyticsControllerIntegrationTest {
                 j.subject(userId.toString())
                     .claim("roles", listOf("user"))
             })
-            param("from", from.toString())
-            param("to", to.toString())
+            param("from", fromDate.toString())
+            param("to", toDate.toString())
         }.andExpect {
             status { isOk() }
             jsonPath("$.code") { value(code) }
             jsonPath("$.total_clicks") { value(100) }
             jsonPath("$.unique_clicks") { value(60) }
+            jsonPath("$.period.from") { value(from.toString()) }
+            jsonPath("$.period.to") { value(to.toString()) }
+            jsonPath("$.top_referrers[0].referrer") { value("https://google.com") }
         }
     }
 
     @Test
     fun `GET summary returns 401 without JWT`() {
         mockMvc.get("/api/v1/analytics/links/$code/summary") {
-            param("from", from.toString())
-            param("to", to.toString())
+            param("from", fromDate.toString())
+            param("to", toDate.toString())
         }.andExpect {
             status { isUnauthorized() }
         }
@@ -123,56 +134,47 @@ class AnalyticsControllerIntegrationTest {
 
     @Test
     fun `GET summary returns 400 when from is after to`() {
-        every { analyticsService.getSummary(any(), any(), any(), any()) } returns
-            SummaryResponse(code = code, totalClicks = 0, uniqueClicks = 0, from = from, to = to)
-
         mockMvc.get("/api/v1/analytics/links/$code/summary") {
             with(jwt().jwt { j -> j.subject(userId.toString()) })
-            param("from", to.toString())
-            param("to", from.toString())
+            param("from", toDate.toString())
+            param("to", fromDate.toString())
         }.andExpect {
             status { isBadRequest() }
         }
     }
 
-    // ── POST /batch/clicks ────────────────────────────────────────────────────
+    // ── GET /batch/clicks ─────────────────────────────────────────────────────
 
     @Test
-    fun `POST batch clicks returns 200 with counts`() {
+    fun `GET batch clicks returns 200 with counts`() {
         val response = BatchClicksResponse(
-            results = listOf(
-                com.faturl.analyticsservice.api.dto.BatchClickItem(code = code, totalClicks = 42L)
-            )
+            clickCounts = mapOf(code to ClickCountEntry(total = 42L))
         )
         every { analyticsService.getBatchClicks(any(), any()) } returns response
 
-        mockMvc.post("/api/v1/analytics/batch/clicks") {
+        mockMvc.get("/api/v1/analytics/batch/clicks") {
             with(jwt().jwt { j -> j.subject(userId.toString()) })
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"codes":["$code"]}"""
+            param("codes", code)
         }.andExpect {
             status { isOk() }
-            jsonPath("$.results[0].code") { value(code) }
-            jsonPath("$.results[0].total_clicks") { value(42) }
+            jsonPath("$.click_counts.$code.total") { value(42) }
         }
     }
 
     @Test
-    fun `POST batch clicks returns 400 for empty codes list`() {
-        mockMvc.post("/api/v1/analytics/batch/clicks") {
+    fun `GET batch clicks returns 400 for empty codes list`() {
+        mockMvc.get("/api/v1/analytics/batch/clicks") {
             with(jwt().jwt { j -> j.subject(userId.toString()) })
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"codes":[]}"""
+            param("codes", "   ")
         }.andExpect {
             status { isBadRequest() }
         }
     }
 
     @Test
-    fun `POST batch clicks returns 401 without JWT`() {
-        mockMvc.post("/api/v1/analytics/batch/clicks") {
-            contentType = MediaType.APPLICATION_JSON
-            content = """{"codes":["$code"]}"""
+    fun `GET batch clicks returns 401 without JWT`() {
+        mockMvc.get("/api/v1/analytics/batch/clicks") {
+            param("codes", code)
         }.andExpect {
             status { isUnauthorized() }
         }

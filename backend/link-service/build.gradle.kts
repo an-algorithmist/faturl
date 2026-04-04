@@ -16,6 +16,8 @@ plugins {
 group = "com.faturl"
 version = "0.0.1-SNAPSHOT"
 
+extra["testcontainers.version"] = "1.21.3"
+
 java {
     sourceCompatibility = JavaVersion.VERSION_21
 }

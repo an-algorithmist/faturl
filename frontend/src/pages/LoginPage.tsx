@@ -17,17 +17,21 @@ export default function LoginPage() {
   // Redirect authenticated users away from the login page
   useEffect(() => {
     if (isInitialized && isAuthenticated) {
-      navigate('/app/links', { replace: true })
+      navigate('/app', { replace: true })
     }
   }, [isInitialized, isAuthenticated, navigate])
 
   return (
-    <main style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '64px' }}>
-      <h1>FatURL</h1>
-      <p>Sign in to manage your short links.</p>
-      <button type="button" onClick={login}>
-        Sign in with Keycloak
-      </button>
-    </main>
+    <div className="flex min-h-screen items-center justify-center bg-[rgb(var(--color-bg))] px-4">
+      <main className="flex w-full max-w-sm flex-col items-center animate-fade-in">
+        <h1 className="text-3xl font-bold tracking-tight">FatURL</h1>
+        <p className="mt-2 text-sm text-[rgb(var(--color-text-muted))]">
+          Sign in to manage your short links.
+        </p>
+        <button type="button" onClick={login} className="btn-primary mt-8 w-full">
+          Sign in with Keycloak
+        </button>
+      </main>
+    </div>
   )
 }
