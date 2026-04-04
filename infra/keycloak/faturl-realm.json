@@ -2,6 +2,7 @@
   "realm": "faturl",
   "displayName": "FatURL",
   "enabled": true,
+  "loginTheme": "faturl",
   "sslRequired": "none",
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,

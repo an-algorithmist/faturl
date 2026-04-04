@@ -29,16 +29,16 @@ export default function HomePage() {
   }
 
   return (
-    <main>
-      <section aria-label="Create new short link">
-        <div className="mb-6">
+    <main className="flex flex-col items-center py-4">
+      <section aria-label="Create new short link" className="w-full max-w-lg">
+        <div className="mb-6 text-center">
           <h1 className="text-2xl font-bold tracking-tight">Create Link</h1>
           <p className="mt-1 text-sm text-[rgb(var(--color-text-muted))]">
-            Create a new short link from your home page.
+            Shorten any URL and share it instantly.
           </p>
         </div>
 
-        <div className="max-w-2xl rounded-xl border bg-[rgb(var(--color-surface))] p-5">
+        <div className="rounded-xl border bg-[rgb(var(--color-surface))] p-6">
           <LinkForm
             onSubmit={(dto) => handleSubmit(dto as CreateLinkDto)}
             isSubmitting={createMutation.isPending}

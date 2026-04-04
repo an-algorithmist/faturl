@@ -11,6 +11,12 @@ import Separator from '../ui/Separator'
 
 export default function AppLayout() {
   const { user, logout } = useAuth()
+  const handleSignOut = () => {
+    const confirmed = window.confirm('Are you sure you want to sign out?')
+    if (confirmed) {
+      void logout()
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[rgb(var(--color-bg))] transition-colors duration-300">
@@ -66,7 +72,7 @@ export default function AppLayout() {
                 </span>
               </>
             )}
-            <button type="button" onClick={() => void logout()} className="btn-ghost text-xs">
+            <button type="button" onClick={handleSignOut} className="btn-ghost text-xs">
               Sign out
             </button>
           </div>

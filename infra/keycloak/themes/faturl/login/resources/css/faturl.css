@@ -1,0 +1,552 @@
+/**
+ * faturl.css
+ * Responsibility : Custom Keycloak login theme — light/dark mode matching FatURL design tokens
+ * Reads theme preference from localStorage (faturl-theme) set by the React app
+ */
+
+/* ── Theme tokens (dark = default) ───────────────────────────────── */
+html,
+:root {
+  --faturl-bg: #09090b;
+  --faturl-surface: #18181b;
+  --faturl-surface-hover: #27272a;
+  --faturl-border: #27272a;
+  --faturl-border-hover: #3f3f46;
+  --faturl-text: #fafafa;
+  --faturl-text-muted: #a1a1aa;
+  --faturl-text-subtle: #52525b;
+  --faturl-primary: #a3e635;
+  --faturl-primary-hover: #84cc16;
+  --faturl-primary-text: #0f172a;
+  --faturl-danger: #f87171;
+  --faturl-warning: #facc15;
+  --faturl-success: #4ade80;
+  --faturl-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.45);
+  --faturl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="light"] {
+  --faturl-bg: #ffffff;
+  --faturl-surface: #fafafa;
+  --faturl-surface-hover: #f4f4f5;
+  --faturl-border: #e4e4e7;
+  --faturl-border-hover: #d4d4d8;
+  --faturl-text: #18181b;
+  --faturl-text-muted: #71717a;
+  --faturl-text-subtle: #a1a1aa;
+  --faturl-primary: #84cc16;
+  --faturl-primary-hover: #65a30d;
+  --faturl-primary-text: #0f172a;
+  --faturl-danger: #ef4444;
+  --faturl-warning: #eab308;
+  --faturl-success: #22c55e;
+  --faturl-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
+  --faturl-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+}
+
+/* ── PatternFly CSS variable overrides ───────────────────────────── */
+:root,
+html,
+html[data-theme="dark"],
+html[data-theme="light"] {
+  --pf-global--BackgroundColor--100: var(--faturl-surface) !important;
+  --pf-global--BackgroundColor--150: var(--faturl-bg) !important;
+  --pf-global--BackgroundColor--200: var(--faturl-bg) !important;
+  --pf-global--BackgroundColor--light-100: var(--faturl-surface) !important;
+  --pf-global--BackgroundColor--light-200: var(--faturl-bg) !important;
+  --pf-global--Color--100: var(--faturl-text) !important;
+  --pf-global--Color--200: var(--faturl-text-muted) !important;
+  --pf-global--BorderColor--100: var(--faturl-border) !important;
+  --pf-global--BorderColor--200: var(--faturl-border-hover) !important;
+  --pf-global--primary-color--100: var(--faturl-primary) !important;
+  --pf-global--primary-color--200: var(--faturl-primary-hover) !important;
+  --pf-global--link--Color: var(--faturl-primary) !important;
+  --pf-global--link--Color--hover: var(--faturl-primary-hover) !important;
+  --pf-global--active-color--100: var(--faturl-primary) !important;
+
+  --pf-c-form-control--BackgroundColor: var(--faturl-bg) !important;
+  --pf-c-form-control--BorderTopColor: var(--faturl-border) !important;
+  --pf-c-form-control--BorderRightColor: var(--faturl-border) !important;
+  --pf-c-form-control--BorderBottomColor: var(--faturl-border) !important;
+  --pf-c-form-control--BorderLeftColor: var(--faturl-border) !important;
+  --pf-c-form-control--Color: var(--faturl-text) !important;
+
+  --pf-c-button--m-control--BackgroundColor: var(--faturl-surface) !important;
+  --pf-c-button--m-control--Color: var(--faturl-text-muted) !important;
+  --pf-c-button--m-control--BorderColor: var(--faturl-border) !important;
+  --pf-c-button--m-control--after--BorderColor: var(--faturl-border) !important;
+  --pf-c-button--m-control--hover--BackgroundColor: var(--faturl-surface-hover) !important;
+  --pf-c-button--m-control--hover--Color: var(--faturl-text) !important;
+  --pf-c-button--m-control--active--BackgroundColor: var(--faturl-surface-hover) !important;
+  --pf-c-button--m-control--focus--BackgroundColor: var(--faturl-surface-hover) !important;
+
+  --pf-c-button--m-primary--BackgroundColor: var(--faturl-primary) !important;
+  --pf-c-button--m-primary--Color: var(--faturl-primary-text) !important;
+  --pf-c-button--m-primary--hover--BackgroundColor: var(--faturl-primary-hover) !important;
+  --pf-c-button--m-primary--active--BackgroundColor: var(--faturl-primary-hover) !important;
+  --pf-c-button--m-primary--focus--BackgroundColor: var(--faturl-primary-hover) !important;
+}
+
+/* ── Page background ─────────────────────────────────────────────── */
+html,
+html.login-pf,
+body {
+  background-color: var(--faturl-bg) !important;
+  background-image: none !important;
+  color: var(--faturl-text) !important;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+}
+
+.login-pf-page {
+  background-image: none !important;
+  background-color: var(--faturl-bg) !important;
+}
+
+/* ── Header / brand ──────────────────────────────────────────────── */
+#kc-header {
+  padding-top: 3rem;
+  padding-bottom: 1.5rem;
+  position: relative;
+}
+
+#kc-header-wrapper {
+  color: var(--faturl-text) !important;
+  font-size: 1.75rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  text-transform: none !important;
+}
+
+/* ── Card container ──────────────────────────────────────────────── */
+.card-pf {
+  background-color: var(--faturl-surface) !important;
+  border: 1px solid var(--faturl-border) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: var(--faturl-shadow) !important;
+  max-width: 28rem !important;
+  margin: 0 auto !important;
+  padding: 2rem !important;
+}
+
+.login-pf-header {
+  border-bottom: none !important;
+}
+
+#kc-content-wrapper {
+  padding: 0 !important;
+}
+
+.pf-c-card {
+  background-color: var(--faturl-surface) !important;
+  border: 1px solid var(--faturl-border) !important;
+  border-radius: 0.75rem !important;
+}
+
+/* ── Headings / titles ───────────────────────────────────────────── */
+#kc-page-title,
+.card-pf .card-pf-title,
+.login-pf h1,
+.login-pf h2,
+#kc-content h1,
+#kc-content h2 {
+  color: var(--faturl-text) !important;
+  font-weight: 600 !important;
+  font-size: 1.25rem !important;
+  margin-bottom: 1.5rem !important;
+}
+
+/* ── Labels ──────────────────────────────────────────────────────── */
+.login-pf label,
+.pf-c-form__label,
+.pf-c-form__label-text,
+label {
+  color: var(--faturl-text-muted) !important;
+  font-size: 0.8125rem !important;
+  font-weight: 500 !important;
+}
+
+.pf-c-form__label-required,
+.required {
+  color: var(--faturl-danger) !important;
+}
+
+/* ── All form inputs ─────────────────────────────────────────────── */
+.pf-c-form-control,
+input.pf-c-form-control,
+.login-pf-page input[type="text"],
+.login-pf-page input[type="password"],
+.login-pf-page input[type="email"],
+.card-pf input[type="text"],
+.card-pf input[type="password"],
+.card-pf input[type="email"],
+.card-pf select,
+.card-pf textarea {
+  background-color: var(--faturl-bg) !important;
+  border: 1px solid var(--faturl-border) !important;
+  border-radius: 0.5rem !important;
+  color: var(--faturl-text) !important;
+  font-size: 0.875rem !important;
+  padding: 0.5rem 0.75rem !important;
+  height: 2.5rem !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+  box-shadow: none !important;
+}
+
+.pf-c-form-control:focus,
+.login-pf-page input:focus,
+.card-pf input:focus,
+.card-pf select:focus {
+  border-color: var(--faturl-primary) !important;
+  box-shadow: 0 0 0 1px var(--faturl-primary) !important;
+  outline: none !important;
+}
+
+input::placeholder,
+.pf-c-form-control::placeholder {
+  color: var(--faturl-text-subtle) !important;
+}
+
+/* ── Password toggle button (eye icon) ───────────────────────────── */
+.pf-c-button.pf-m-control,
+button.pf-m-control {
+  background-color: var(--faturl-surface) !important;
+  border: 1px solid var(--faturl-border) !important;
+  border-left: none !important;
+  color: var(--faturl-text-muted) !important;
+  border-radius: 0 0.5rem 0.5rem 0 !important;
+  padding: 0 0.75rem !important;
+  height: 2.5rem !important;
+  box-shadow: none !important;
+}
+
+.pf-c-button.pf-m-control::after,
+button.pf-m-control::after {
+  border: none !important;
+}
+
+.pf-c-button.pf-m-control:hover,
+button.pf-m-control:hover {
+  background-color: var(--faturl-surface-hover) !important;
+  color: var(--faturl-text) !important;
+}
+
+.pf-c-button.pf-m-control:focus,
+button.pf-m-control:focus {
+  background-color: var(--faturl-surface-hover) !important;
+  color: var(--faturl-text) !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Input group */
+.pf-c-input-group {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.pf-c-input-group > .pf-c-form-control,
+.pf-c-input-group > input {
+  border-radius: 0.5rem 0 0 0.5rem !important;
+  border-right: none !important;
+}
+
+/* ── Primary button (Sign In / Register) ─────────────────────────── */
+#kc-login,
+input#kc-login,
+.pf-c-button.pf-m-primary,
+.pf-c-button.pf-m-primary.pf-m-block,
+input[type="submit"].pf-c-button {
+  background-color: var(--faturl-primary) !important;
+  color: var(--faturl-primary-text) !important;
+  border: none !important;
+  border-radius: 0.5rem !important;
+  font-weight: 600 !important;
+  font-size: 0.875rem !important;
+  padding: 0.625rem 1.25rem !important;
+  cursor: pointer !important;
+  width: 100% !important;
+  height: 2.75rem !important;
+  transition: background-color 200ms ease, transform 150ms ease !important;
+  box-shadow: var(--faturl-shadow-sm) !important;
+  text-shadow: none !important;
+}
+
+#kc-login:hover,
+input#kc-login:hover,
+.pf-c-button.pf-m-primary:hover {
+  background-color: var(--faturl-primary-hover) !important;
+}
+
+#kc-login:active,
+.pf-c-button.pf-m-primary:active {
+  transform: scale(0.98) !important;
+}
+
+#kc-login:focus-visible,
+.pf-c-button.pf-m-primary:focus-visible {
+  outline: 2px solid var(--faturl-primary) !important;
+  outline-offset: 2px !important;
+}
+
+.pf-c-button::after {
+  border-color: transparent !important;
+}
+
+.pf-c-button.pf-m-primary::after {
+  border: none !important;
+}
+
+/* ── Secondary / link buttons ────────────────────────────────────── */
+.pf-c-button.pf-m-link {
+  background-color: transparent !important;
+  color: var(--faturl-primary) !important;
+  border: none !important;
+  text-shadow: none !important;
+  padding: 0 !important;
+}
+
+.pf-c-button.pf-m-link:hover {
+  color: var(--faturl-primary-hover) !important;
+}
+
+.pf-c-button.pf-m-link::after {
+  border: none !important;
+}
+
+/* ── Links ───────────────────────────────────────────────────────── */
+.login-pf a,
+#kc-registration a,
+#kc-form-options a,
+#kc-info a {
+  color: var(--faturl-primary) !important;
+  text-decoration: none !important;
+  font-weight: 500 !important;
+  transition: color 150ms ease !important;
+}
+
+.login-pf a:hover,
+#kc-registration a:hover,
+#kc-form-options a:hover,
+#kc-info a:hover {
+  color: var(--faturl-primary-hover) !important;
+  text-decoration: underline !important;
+}
+
+#kc-form-options {
+  margin-top: 0.5rem !important;
+}
+
+#kc-form-options a {
+  color: var(--faturl-text-muted) !important;
+  font-size: 0.8125rem !important;
+}
+
+#kc-form-options a:hover {
+  color: var(--faturl-primary) !important;
+}
+
+/* ── Registration link section ───────────────────────────────────── */
+#kc-registration,
+#kc-info,
+.login-pf-signup {
+  margin-top: 1.5rem !important;
+  padding-top: 1rem !important;
+  border-top: 1px solid var(--faturl-border) !important;
+}
+
+#kc-registration span,
+#kc-info span,
+.login-pf-signup span {
+  color: var(--faturl-text-muted) !important;
+  font-size: 0.8125rem !important;
+}
+
+/* ── Remember me checkbox ────────────────────────────────────────── */
+input[type="checkbox"],
+#rememberMe {
+  accent-color: var(--faturl-primary) !important;
+}
+
+.login-pf .checkbox label,
+#kc-form-options label,
+.login-pf-settings label {
+  color: var(--faturl-text-muted) !important;
+  font-size: 0.8125rem !important;
+}
+
+.login-pf-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ── Alerts ──────────────────────────────────────────────────────── */
+.alert,
+.pf-c-alert {
+  border-radius: 0.5rem !important;
+  margin-bottom: 1rem !important;
+  padding: 0.75rem 1rem !important;
+  font-size: 0.8125rem !important;
+}
+
+.alert-error,
+.alert-danger,
+.pf-c-alert.pf-m-danger {
+  background-color: rgba(248, 113, 113, 0.08) !important;
+  border: 1px solid rgba(248, 113, 113, 0.25) !important;
+  color: var(--faturl-danger) !important;
+}
+
+.alert-warning,
+.pf-c-alert.pf-m-warning {
+  background-color: rgba(250, 204, 21, 0.08) !important;
+  border: 1px solid rgba(250, 204, 21, 0.25) !important;
+  color: var(--faturl-warning) !important;
+}
+
+.alert-success,
+.pf-c-alert.pf-m-success,
+.alert-info,
+.pf-c-alert.pf-m-info {
+  background-color: rgba(74, 222, 128, 0.08) !important;
+  border: 1px solid rgba(74, 222, 128, 0.25) !important;
+  color: var(--faturl-success) !important;
+}
+
+.kc-feedback-text,
+.pf-c-alert__title,
+.pf-c-alert__description {
+  color: inherit !important;
+}
+
+.pf-c-alert__icon {
+  color: inherit !important;
+}
+
+/* ── Form groups spacing ─────────────────────────────────────────── */
+.form-group {
+  margin-bottom: 1rem !important;
+}
+
+/* ── Generic text ────────────────────────────────────────────────── */
+.login-pf p,
+.login-pf span,
+.login-pf div,
+.card-pf p,
+.card-pf span,
+.card-pf div {
+  color: var(--faturl-text-muted);
+}
+
+#kc-page-title,
+.login-pf-header h1 {
+  color: var(--faturl-text) !important;
+}
+
+.pf-c-form__helper-text,
+.kc-form-error-message,
+span.kc-feedback-text {
+  font-size: 0.75rem !important;
+}
+
+.pf-c-form__helper-text.pf-m-error {
+  color: var(--faturl-danger) !important;
+}
+
+/* ── Error page ──────────────────────────────────────────────────── */
+#kc-error-message p.instruction {
+  color: var(--faturl-text-muted) !important;
+}
+
+/* ── Social provider buttons ─────────────────────────────────────── */
+#kc-social-providers .pf-c-button,
+#kc-social-providers a {
+  background-color: var(--faturl-surface-hover) !important;
+  color: var(--faturl-text) !important;
+  border: 1px solid var(--faturl-border-hover) !important;
+  border-radius: 0.5rem !important;
+}
+
+#kc-social-providers .pf-c-button:hover,
+#kc-social-providers a:hover {
+  background-color: var(--faturl-border-hover) !important;
+}
+
+/* ── Theme toggle button ─────────────────────────────────────────── */
+#faturl-theme-toggle {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--faturl-border);
+  background: var(--faturl-surface);
+  color: var(--faturl-text-muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  z-index: 10;
+  padding: 0;
+}
+
+#faturl-theme-toggle:hover {
+  background: var(--faturl-surface-hover);
+  color: var(--faturl-text);
+  border-color: var(--faturl-border-hover);
+}
+
+#faturl-theme-toggle svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ── Dividers ────────────────────────────────────────────────────── */
+hr {
+  border-color: var(--faturl-border) !important;
+}
+
+/* ── Scrollbar ───────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--faturl-border-hover);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--faturl-text-subtle);
+}
+
+/* ── Layout ──────────────────────────────────────────────────────── */
+.login-pf .container-fluid,
+.login-pf .container {
+  max-width: 30rem !important;
+}
+
+#kc-form-buttons {
+  margin-top: 1.5rem !important;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .card-pf {
+    margin: 0 1rem !important;
+    padding: 1.5rem !important;
+  }
+
+  #kc-header {
+    padding-top: 2rem;
+    padding-bottom: 1rem;
+  }
+}

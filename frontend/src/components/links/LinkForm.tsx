@@ -2,14 +2,14 @@
  * LinkForm.tsx
  * Responsibility : Controlled form for creating and editing links — no API calls
  * Props          : initialValues, isPasswordProtected (edit mode only), onSubmit, isSubmitting, submitError
- * Dependencies   : types, lib/utils, shadcn/ui
+ * Dependencies   : types, lib/utils, ui components
  */
 
 import { useState, type FormEvent } from 'react'
 import type { ApiError, CreateLinkDto, UpdateLinkDto } from '../../types'
-import { fromDatetimeLocalValue, toDatetimeLocalValue } from '../../lib/utils'
 import Input from '../ui/Input'
 import Button from '../ui/Button'
+import DateTimePicker from '../ui/DateTimePicker'
 
 interface LinkFormProps {
   /** Pre-populate fields in edit mode. Omit for create mode. */
@@ -23,7 +23,7 @@ interface LinkFormProps {
 
 interface FormState {
   long_url: string
-  expires_at: string
+  expires_at: Date | null
   max_clicks: string
   password: string
   remove_password: boolean
@@ -31,11 +31,9 @@ interface FormState {
   tags: string
 }
 
-const toFormState = (
-  initial: Partial<CreateLinkDto> | undefined,
-): FormState => ({
+const toFormState = (initial: Partial<CreateLinkDto> | undefined): FormState => ({
   long_url: initial?.long_url ?? '',
-  expires_at: toDatetimeLocalValue(initial?.expires_at),
+  expires_at: initial?.expires_at ? new Date(initial.expires_at) : null,
   max_clicks: initial?.max_clicks != null ? String(initial.max_clicks) : '',
   password: '',
   remove_password: false,
@@ -54,7 +52,7 @@ export default function LinkForm({
   const [form, setForm] = useState<FormState>(() => toFormState(initialValues))
   const [validationErrors, setValidationErrors] = useState<Partial<Record<keyof FormState, string>>>({})
 
-  const set = (field: keyof FormState, value: string | boolean) =>
+  const set = (field: keyof FormState, value: string | boolean | Date | null) =>
     setForm((prev) => ({ ...prev, [field]: value }))
 
   const validate = (): boolean => {
@@ -69,8 +67,7 @@ export default function LinkForm({
       errs.max_clicks = 'Must be a positive integer.'
     }
     if (form.expires_at) {
-      const expiry = new Date(form.expires_at)
-      if (!isEditMode && expiry <= new Date()) {
+      if (!isEditMode && form.expires_at <= new Date()) {
         errs.expires_at = 'Expiry must be in the future.'
       }
     }
@@ -88,15 +85,13 @@ export default function LinkForm({
     e.preventDefault()
     if (!validate()) return
 
-    const tags = form.tags
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean)
+    const tags = form.tags.split(',').map((t) => t.trim()).filter(Boolean)
+    const expiresIso = form.expires_at ? form.expires_at.toISOString() : undefined
 
     if (isEditMode) {
       const dto: UpdateLinkDto = {}
       if (form.long_url.trim()) dto.long_url = form.long_url.trim()
-      dto.expires_at = fromDatetimeLocalValue(form.expires_at)
+      dto.expires_at = expiresIso ?? null
       dto.max_clicks = form.max_clicks !== '' ? Number(form.max_clicks) : null
       dto.is_active = form.is_active
       dto.tags = tags
@@ -112,7 +107,7 @@ export default function LinkForm({
         is_active: form.is_active,
         tags,
       }
-      if (form.expires_at) dto.expires_at = fromDatetimeLocalValue(form.expires_at)
+      if (expiresIso) dto.expires_at = expiresIso
       if (form.max_clicks !== '') dto.max_clicks = Number(form.max_clicks)
       if (form.password) dto.password = form.password
       onSubmit(dto)
@@ -149,16 +144,18 @@ export default function LinkForm({
 
       {/* Optional fields */}
       <div className="grid grid-cols-1 gap-4">
+        {/* Expiry — DateTimePicker */}
         <div className="space-y-1.5">
           <label htmlFor="expires_at" className="text-xs font-medium text-[rgb(var(--color-text-muted))]">
             Expires at (optional)
           </label>
-          <Input
+          <DateTimePicker
             id="expires_at"
-            type="datetime-local"
             value={form.expires_at}
-            onChange={(e) => set('expires_at', e.target.value)}
+            onChange={(date) => set('expires_at', date)}
+            placeholder="No expiry"
             disabled={isSubmitting}
+            minDate={isEditMode ? undefined : new Date()}
             aria-invalid={!!validationErrors.expires_at}
           />
           {validationErrors.expires_at && (
@@ -282,8 +279,9 @@ export default function LinkForm({
       <Button
         type="submit"
         variant="primary"
+        size="lg"
         disabled={isSubmitting}
-        className="w-full sm:w-auto"
+        className="self-end"
       >
         {isSubmitting ? 'Saving…' : isEditMode ? 'Save changes' : 'Shorten URL'}
       </Button>
