@@ -8,8 +8,10 @@ info:
 
     This spec is based on the current Go implementation in `backend/redirect-service`.
 servers:
+  - url: http://localhost:8088
+    description: Via Traefik gateway (default local dev — all rate limits active)
   - url: http://localhost:8081
-    description: Direct service access (local dev)
+    description: Direct service access (bypasses Traefik — no IP rate limits)
 tags:
   - name: Redirect
   - name: Observability
@@ -23,6 +25,11 @@ paths:
         Resolves the short code and returns HTTP 302 to either:
         - destination URL (normal links), or
         - `/app/unlock/{code}` for password-protected links.
+
+        **410 is returned in two distinct cases:**
+        - `expires_at` is set and the timestamp has passed.
+        - `max_clicks` is set and the click counter has reached the limit
+          (`clicks:{code}` INCR result exceeds `max_clicks`).
       operationId: redirectByCode
       parameters:
         - $ref: '#/components/parameters/CodeParam'
@@ -48,6 +55,8 @@ paths:
           $ref: '#/components/responses/NotFoundError'
         '410':
           $ref: '#/components/responses/ExpiredError'
+        '429':
+          $ref: '#/components/responses/GatewayTooManyRequestsError'
         '500':
           $ref: '#/components/responses/InternalError'
   /preview/{code}:
@@ -85,6 +94,8 @@ paths:
           $ref: '#/components/responses/NotFoundError'
         '410':
           $ref: '#/components/responses/ExpiredError'
+        '429':
+          $ref: '#/components/responses/GatewayTooManyRequestsError'
         '500':
           $ref: '#/components/responses/InternalError'
   /unlock/{code}:
@@ -95,6 +106,19 @@ paths:
       description: |
         Verifies password for a protected link and returns the destination URL.
         On success, click count is incremented and click event is emitted asynchronously.
+
+        **Two independent rate-limit layers protect this endpoint:**
+        1. **Traefik** (IP-based): 10 avg / 20 burst requests per second per source IP.
+           Returns `429` before the request reaches the service; response headers and body are
+           gateway-defined and do not guarantee `Retry-After: 60`.
+        2. **Application** (per-code brute-force guard): 30 wrong-password attempts per 60 s per code.
+           Redis key `unlock_failures:{code}` — returns `429` with `Retry-After: 60` after the
+           30th failure.
+
+        **Two distinct sources for 400:**
+        - `"error": "validation_failed"` — missing or malformed request body (checked at handler boundary).
+        - `"error": "This link is not password-protected."` — link exists but has no password set
+          (checked in service layer; the `error` field contains the human-readable message directly).
       operationId: unlockByCode
       parameters:
         - $ref: '#/components/parameters/CodeParam'
@@ -147,6 +171,9 @@ paths:
                 version: dev
   /metrics:
     get:
+      servers:
+        - url: http://localhost:8081
+          description: Direct service access only; the default Traefik gateway does not expose metrics.
       tags:
         - Observability
       summary: Prometheus metrics endpoint
@@ -172,14 +199,27 @@ components:
         pattern: ^[A-Za-z0-9]{8}$
   responses:
     ValidationError:
-      description: Validation failed
+      description: |
+        Validation failed — two distinct cases for POST /unlock/{code}:
+        1. Missing or malformed request body (handler-level):
+           `error` = `"validation_failed"`, `message` = `"Missing or malformed password field."`
+        2. Link is not password-protected (service-level):
+           `error` = `"This link is not password-protected."`, `message` = same string
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
-          example:
-            error: validation_failed
-            message: Missing or malformed password field.
+          examples:
+            missing_password:
+              summary: Missing or malformed password field
+              value:
+                error: validation_failed
+                message: Missing or malformed password field.
+            not_password_protected:
+              summary: Link does not require a password
+              value:
+                error: This link is not password-protected.
+                message: This link is not password-protected.
     InvalidPasswordError:
       description: Invalid password
       content:
@@ -207,10 +247,16 @@ components:
           example:
             error: expired
             message: This short link has expired.
+    GatewayTooManyRequestsError:
+      description: Rate limited by Traefik. Response headers and body are gateway-defined.
     TooManyRequestsError:
-      description: Rate limited
+      description: |
+        Rate limited. Application-level unlock limits return the JSON body below with
+        `Retry-After: 60`. Gateway-level limits may use a different body and may omit
+        `Retry-After`.
       headers:
         Retry-After:
+          description: Present on application-level unlock rate-limit responses; gateway behavior may differ.
           schema:
             type: string
             example: '60'
@@ -221,6 +267,10 @@ components:
           example:
             error: too_many_requests
             message: Too many requests. Try again later.
+        text/plain:
+          schema:
+            type: string
+          example: Too Many Requests
     InternalError:
       description: Unexpected server error
       content:

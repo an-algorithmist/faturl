@@ -2,7 +2,7 @@ import { Link as RouterLink } from 'react-router-dom'
 import { RotateCcw, Trash2, ExternalLink, Clock } from 'lucide-react'
 import type { Link } from '../../types'
 import { formatDate, truncateUrl } from '../../lib/utils'
-import Button from '../ui/Button'
+import Button, { buttonClassName } from '../ui/Button'
 
 interface LinkBinListProps {
   items: Link[]
@@ -67,10 +67,13 @@ export default function LinkBinList({ items, onRestore, onPermanentDelete, pendi
               )}
 
               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-[var(--transition-fast)]">
-                <RouterLink to={`/app/links/${link.code}`} style={{ textDecoration: 'none' }}>
-                  <Button variant="ghost" size="icon" title="View">
-                    <ExternalLink size={13} />
-                  </Button>
+                <RouterLink
+                  to={`/app/links/${link.code}`}
+                  className={buttonClassName({ variant: 'ghost', size: 'icon' })}
+                  title="View"
+                  aria-label="View"
+                >
+                  <ExternalLink size={13} />
                 </RouterLink>
                 <Button
                   variant="ghost"

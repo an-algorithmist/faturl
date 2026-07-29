@@ -71,12 +71,24 @@ const sizes: Record<ButtonSize, string> = {
   icon: 'h-8 w-8 p-0',
 }
 
+export function buttonClassName({
+  variant = 'secondary',
+  size = 'md',
+  className,
+}: {
+  variant?: ButtonVariant
+  size?: ButtonSize
+  className?: string
+} = {}): string {
+  return cn(base, variants[variant], sizes[size], className)
+}
+
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'secondary', size = 'md', loading = false, className, children, disabled, ...props }, ref) => {
     return (
       <button
         ref={ref}
-        className={cn(base, variants[variant], sizes[size], className)}
+        className={buttonClassName({ variant, size, className })}
         disabled={disabled || loading}
         {...props}
       >

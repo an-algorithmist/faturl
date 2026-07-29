@@ -38,6 +38,7 @@ class LifecycleEventConsumer(
     @Transactional
     fun consume(@Payload rawMessage: String) {
         val event = objectMapper.readValue(rawMessage, LifecycleEvent::class.java)
+        event.resolvedOccurredAt // Validate every event, including PURGED, before changing state.
         when (event.eventType) {
             LifecycleEventType.CREATED -> handleCreated(event)
             LifecycleEventType.BINNED -> handleBinned(event)
@@ -54,21 +55,22 @@ class LifecycleEventConsumer(
         val owner = LinkOwner(
             code = event.code,
             userId = event.userId,
-            createdAt = event.createdAt ?: event.occurredAt
+            createdAt = event.resolvedOccurredAt
         )
         linkOwnerRepository.save(owner)
         log.info("lifecycle.created code={} userId={}", event.code, event.userId)
     }
 
     private fun handleBinned(event: LifecycleEvent) {
-        val updated = linkOwnerRepository.markBinned(event.code, event.occurredAt)
+        val ts = event.resolvedOccurredAt
+        val updated = linkOwnerRepository.markBinned(event.code, ts)
         if (updated == 0) {
             // Heal projection gap when CREATED was missed by upserting binned state directly.
             linkOwnerRepository.upsertOwnerState(
                 code = event.code,
                 userId = event.userId,
-                createdAt = event.createdAt ?: event.occurredAt,
-                deletedAt = event.occurredAt
+                createdAt = event.createdAt ?: ts,
+                deletedAt = ts
             )
             log.info("lifecycle.binned.upserted code={}", event.code)
         } else {
@@ -77,13 +79,14 @@ class LifecycleEventConsumer(
     }
 
     private fun handleRestored(event: LifecycleEvent) {
+        val ts = event.resolvedOccurredAt
         val updated = linkOwnerRepository.markRestored(event.code)
         if (updated == 0) {
             // Heal projection gap when CREATED was missed by upserting active state directly.
             linkOwnerRepository.upsertOwnerState(
                 code = event.code,
                 userId = event.userId,
-                createdAt = event.createdAt ?: event.occurredAt,
+                createdAt = event.createdAt ?: ts,
                 deletedAt = null
             )
             log.info("lifecycle.restored.upserted code={}", event.code)

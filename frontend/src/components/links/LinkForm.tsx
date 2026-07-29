@@ -60,10 +60,20 @@ export default function LinkForm({
     if (!isEditMode && !form.long_url.trim()) {
       errs.long_url = 'Destination URL is required.'
     }
-    if (form.long_url.trim() && !/^https?:\/\/.+/.test(form.long_url.trim())) {
-      errs.long_url = 'Must be a valid HTTP or HTTPS URL.'
+    if (form.long_url.trim()) {
+      try {
+        const url = new URL(form.long_url.trim())
+        if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) {
+          errs.long_url = 'Must be a valid HTTP or HTTPS URL.'
+        }
+      } catch {
+        errs.long_url = 'Must be a valid HTTP or HTTPS URL.'
+      }
     }
-    if (form.max_clicks !== '' && (isNaN(Number(form.max_clicks)) || Number(form.max_clicks) < 1)) {
+    if (
+      form.max_clicks !== '' &&
+      (!Number.isInteger(Number(form.max_clicks)) || Number(form.max_clicks) < 1)
+    ) {
       errs.max_clicks = 'Must be a positive integer.'
     }
     if (form.expires_at) {
@@ -173,6 +183,7 @@ export default function LinkForm({
             id="max_clicks"
             type="number"
             min={1}
+            step={1}
             value={form.max_clicks}
             onChange={(e) => set('max_clicks', e.target.value)}
             placeholder="Unlimited"

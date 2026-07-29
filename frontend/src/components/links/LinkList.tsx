@@ -88,18 +88,20 @@ export default function LinkList({
 
             <p className="text-xs text-[rgb(var(--color-text-muted))]">{formatDate(link.created_at)}</p>
 
-            <div className="flex items-center gap-2 mt-1">
-              <RouterLink to={`/app/links/${link.code}/analytics`} className="btn-link text-xs">Analytics</RouterLink>
-              <RouterLink to={`/app/links/${link.code}/edit`} className="btn-link text-xs">Edit</RouterLink>
-              <button
-                type="button"
-                onClick={() => onDelete(link.code)}
-                disabled={pendingDeleteCode === link.code}
-                className="btn-link text-xs !text-[rgb(var(--color-danger))] hover:!text-[rgb(var(--color-danger-hover))]"
-              >
-                {pendingDeleteCode === link.code ? 'Deleting…' : 'Delete'}
-              </button>
-            </div>
+            {!link.deleted_at && (
+              <div className="flex items-center gap-2 mt-1">
+                <RouterLink to={`/app/links/${link.code}/analytics`} className="btn-link text-xs">Analytics</RouterLink>
+                <RouterLink to={`/app/links/${link.code}/edit`} className="btn-link text-xs">Edit</RouterLink>
+                <button
+                  type="button"
+                  onClick={() => onDelete(link.code)}
+                  disabled={pendingDeleteCode !== null}
+                  className="btn-link text-xs !text-[rgb(var(--color-danger))] hover:!text-[rgb(var(--color-danger-hover))]"
+                >
+                  {pendingDeleteCode === link.code ? 'Deleting…' : 'Delete'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       ))}
@@ -108,13 +110,15 @@ export default function LinkList({
 }
 
 function resolveStatus(link: Link): string {
+  if (link.deleted_at) return 'In bin'
   if (!link.is_active) return 'Disabled'
-  if (link.expires_at && new Date(link.expires_at) < new Date()) return 'Expired'
+  if (link.expires_at && new Date(link.expires_at) <= new Date()) return 'Expired'
   return 'Active'
 }
 
 function statusBadgeVariant(link: Link): string {
+  if (link.deleted_at) return 'badge-danger'
   if (!link.is_active) return 'badge-warning'
-  if (link.expires_at && new Date(link.expires_at) < new Date()) return 'badge-danger'
+  if (link.expires_at && new Date(link.expires_at) <= new Date()) return 'badge-danger'
   return 'badge-success'
 }

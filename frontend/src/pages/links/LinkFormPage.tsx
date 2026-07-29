@@ -65,6 +65,7 @@ export default function LinkFormPage() {
         </CardHeader>
         <div>
           <LinkForm
+            key={code}
             initialValues={
               existingLink
                 ? {

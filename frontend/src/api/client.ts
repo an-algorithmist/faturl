@@ -37,6 +37,10 @@ apiClient.interceptors.response.use(
   (err: AxiosError<Record<string, unknown>>) => {
     const status = err.response?.status
     const data = err.response?.data
+    const details =
+      data?.details != null && typeof data.details === 'object' && !Array.isArray(data.details)
+        ? (data.details as Record<string, unknown>)
+        : undefined
 
     if (status === 401) {
       keycloak.clearToken()
@@ -57,6 +61,9 @@ apiClient.interceptors.response.use(
         !Array.isArray(data.errors)
           ? (data.errors as Record<string, string[]>)
           : undefined,
+      existing_code: typeof details?.existing_code === 'string' ? details.existing_code : undefined,
+      current_click_count:
+        typeof details?.current_click_count === 'number' ? details.current_click_count : undefined,
     }
 
     return Promise.reject(normalized)

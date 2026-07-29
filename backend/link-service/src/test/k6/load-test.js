@@ -55,6 +55,12 @@ const deleteLatency    = new Trend("link_delete_latency_ms",  true);
 const errorRate        = new Rate("error_rate");
 const appRateLimitHits = new Counter("app_rate_limit_429");   // expected — app-level Redis RL
 const traefikRLHits    = new Counter("traefik_rate_limit_429"); // unexpected at normal load
+const createSuccesses  = new Counter("create_successes");
+const listSuccesses    = new Counter("list_successes");
+const getSuccesses     = new Counter("get_successes");
+const patchSuccesses   = new Counter("patch_successes");
+const unexpectedRLHits = new Counter("unexpected_rate_limit_429");
+const cleanupErrors    = new Counter("cleanup_errors");
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -124,30 +130,44 @@ export const options = {
     link_delete_latency_ms: ["p(95)<400"],
     // Overall HTTP failure rate (excludes expected 429s — see create group below)
     error_rate: ["rate<0.03"],
+    create_successes: ["count>0"],
+    list_successes: ["count>0"],
+    get_successes: ["count>0"],
+    patch_successes: ["count>0"],
+    cleanup_errors: ["count==0"],
     // No request should exceed 8 s end-to-end (Docker on laptop, JVM cold paths)
     http_req_duration: ["p(99)<8000"],
   },
 };
 
+if (SCENARIO === "smoke") {
+  options.thresholds.unexpected_rate_limit_429 = ["count==0"];
+}
+
 // ── Setup: seed 3 stable links that GET / PATCH tests reference ────────────────
 // Runs once before any VU starts. Returns data passed to every VU iteration.
 
 export function setup() {
+  const runId = `${Date.now()}-${Math.floor(Math.random() * 1000000000)}`;
+  const runTag = `k6-run-${runId}`;
   const seedUrls = [
-    "https://setup.example.com/seed/alpha-k6",
-    "https://setup.example.com/seed/beta-k6",
-    "https://setup.example.com/seed/gamma-k6",
+    `https://setup.example.com/seed/alpha-k6-${runId}`,
+    `https://setup.example.com/seed/beta-k6-${runId}`,
+    `https://setup.example.com/seed/gamma-k6-${runId}`,
   ];
 
   const codes = [];
+  const ownedCodes = [];
   for (const url of seedUrls) {
     const res = http.post(
       `${BASE_URL}/api/v1/links`,
-      JSON.stringify({ long_url: url, tags: ["k6-seed"], is_active: true }),
+      JSON.stringify({ long_url: url, tags: ["k6-seed", runTag], is_active: true }),
       { headers: AUTH_HEADERS }
     );
     if (res.status === 201 || res.status === 200) {
-      codes.push(JSON.parse(res.body).code);
+      const code = JSON.parse(res.body).code;
+      codes.push(code);
+      if (res.status === 201) ownedCodes.push(code);
     }
   }
 
@@ -158,16 +178,36 @@ export function setup() {
   }
 
   console.log(`setup: seeded ${codes.length} links → [${codes.join(", ")}]`);
-  return { seedCodes: codes };
+  return { seedCodes: codes, ownedCodes, runId, runTag };
+}
+
+function recordRateLimit(response, expected = false) {
+  if (response.status !== 429) return false;
+
+  let applicationLimited = false;
+  try {
+    applicationLimited = JSON.parse(response.body).error === "too_many_requests";
+  } catch {
+    applicationLimited = false;
+  }
+
+  if (applicationLimited) appRateLimitHits.add(1);
+  else traefikRLHits.add(1);
+  if (SCENARIO === "smoke" && !expected) unexpectedRLHits.add(1);
+  return true;
 }
 
 // ── Main VU loop ──────────────────────────────────────────────────────────────
 
 export default function (data) {
-  const { seedCodes } = data;
+  const { seedCodes, runId, runTag } = data;
+  createSuccesses.add(0);
+  listSuccesses.add(0);
+  getSuccesses.add(0);
+  patchSuccesses.add(0);
 
   // Unique URL per VU × iteration — avoids URL-hash dedup returning 200 instead of 201.
-  const vuUrl = `https://load.example.com/vu/${__VU}/iter/${__ITER}`;
+  const vuUrl = `https://load.example.com/run/${runId}/vu/${__VU}/iter/${__ITER}`;
 
   // ────────────────────────────────────────────────────────────────────────────
   // 1. CREATE — happy path
@@ -178,20 +218,13 @@ export default function (data) {
   group("POST /api/v1/links — create", () => {
     const res = http.post(
       `${BASE_URL}/api/v1/links`,
-      JSON.stringify({ long_url: vuUrl, tags: [`k6-vu-${__VU}`], is_active: true }),
+      JSON.stringify({ long_url: vuUrl, tags: [`k6-vu-${__VU}`, runTag], is_active: true }),
       { headers: AUTH_HEADERS }
     );
 
-    createLatency.add(res.timings.duration);
+    if (recordRateLimit(res, true)) return;
 
-    if (res.status === 429) {
-      // Distinguish app-level (no Retry-After header in current impl) vs Traefik (has it)
-      const hasRetryAfter = res.headers["Retry-After"] !== undefined;
-      if (hasRetryAfter) traefikRLHits.add(1);
-      else appRateLimitHits.add(1);
-      // 429 is a correct response — not an error
-      return;
-    }
+    createLatency.add(res.timings.duration);
 
     const ok = check(res, {
       "create: status 201 (new) or 200 (dedup)": (r) =>
@@ -204,6 +237,7 @@ export default function (data) {
       },
     });
     errorRate.add(!ok);
+    if (ok) createSuccesses.add(1);
   });
 
   sleep(0.2);
@@ -222,7 +256,7 @@ export default function (data) {
     );
 
     // 429 here means the rate limiter fires even before validation — still correct
-    if (res.status === 429) { appRateLimitHits.add(1); return; }
+    if (recordRateLimit(res, true)) return;
 
     const ok = check(res, {
       "create-invalid: status 400":         (r) => r.status === 400,
@@ -245,9 +279,9 @@ export default function (data) {
       { headers: AUTH_HEADERS }
     );
 
-    listLatency.add(res.timings.duration);
+    if (recordRateLimit(res)) return;
 
-    if (res.status === 429) { traefikRLHits.add(1); return; }
+    listLatency.add(res.timings.duration);
 
     const ok = check(res, {
       "list: status 200":          (r) => r.status === 200,
@@ -262,6 +296,7 @@ export default function (data) {
       },
     });
     errorRate.add(!ok);
+    if (ok) listSuccesses.add(1);
   });
 
   sleep(0.1);
@@ -275,9 +310,9 @@ export default function (data) {
       { headers: AUTH_HEADERS }
     );
 
-    listLatency.add(res.timings.duration);
+    if (recordRateLimit(res)) return;
 
-    if (res.status === 429) { traefikRLHits.add(1); return; }
+    listLatency.add(res.timings.duration);
 
     const ok = check(res, {
       "list-tag: status 200":    (r) => r.status === 200,
@@ -300,9 +335,9 @@ export default function (data) {
         headers: AUTH_HEADERS,
       });
 
-      getLatency.add(res.timings.duration);
+      if (recordRateLimit(res)) return;
 
-      if (res.status === 429) { traefikRLHits.add(1); return; }
+      getLatency.add(res.timings.duration);
 
       const ok = check(res, {
         "get: status 200":     (r) => r.status === 200,
@@ -311,6 +346,7 @@ export default function (data) {
         },
       });
       errorRate.add(!ok);
+      if (ok) getSuccesses.add(1);
     });
 
     sleep(0.1);
@@ -325,7 +361,7 @@ export default function (data) {
       headers: AUTH_HEADERS,
     });
 
-    if (res.status === 429) { traefikRLHits.add(1); return; }
+    if (recordRateLimit(res)) return;
 
     const ok = check(res, {
       "get-404: status 404 or 403": (r) => r.status === 404 || r.status === 403,
@@ -349,9 +385,9 @@ export default function (data) {
         { headers: AUTH_HEADERS }
       );
 
-      patchLatency.add(res.timings.duration);
+      if (recordRateLimit(res)) return;
 
-      if (res.status === 429) { traefikRLHits.add(1); return; }
+      patchLatency.add(res.timings.duration);
 
       const ok = check(res, {
         "patch: status 200":         (r) => r.status === 200,
@@ -360,6 +396,7 @@ export default function (data) {
         },
       });
       errorRate.add(!ok);
+      if (ok) patchSuccesses.add(1);
 
       // Restore immediately so next VU iteration finds it active
       if (res.status === 200) {
@@ -386,7 +423,7 @@ export default function (data) {
         { headers: AUTH_HEADERS }
       );
 
-      if (res.status === 429) { traefikRLHits.add(1); return; }
+      if (recordRateLimit(res)) return;
 
       const ok = check(res, {
         "patch-invalid: status 400": (r) => r.status === 400,
@@ -407,7 +444,7 @@ export default function (data) {
   // ────────────────────────────────────────────────────────────────────────────
   group("GET /api/v1/links — no auth returns 401 or 429", () => {
     const res = http.get(`${BASE_URL}/api/v1/links`);
-    if (res.status === 429) { traefikRLHits.add(1); return; }
+    if (recordRateLimit(res)) return;
     const ok = check(res, {
       "no-auth: status 401": (r) => r.status === 401,
     });
@@ -421,29 +458,76 @@ export default function (data) {
 // Runs once after all VUs finish.
 
 export function teardown(data) {
-  const { seedCodes } = data;
-  console.log(`teardown: purging ${seedCodes.length} seed links → [${seedCodes.join(", ")}]`);
+  const discoveredCodes = discoverRunCodes(data.runTag);
+  const ownedCodes = [...new Set([...data.ownedCodes, ...discoveredCodes])];
+  console.log(`teardown: purging ${ownedCodes.length} run-owned links → [${ownedCodes.join(", ")}]`);
 
-  for (const code of seedCodes) {
-    // Step 1: restore if in bin (in case a VU deleted it)
-    const getRes = http.get(`${BASE_URL}/api/v1/links/${code}`, {
-      headers: AUTH_HEADERS,
-    });
-    if (getRes.status === 200) {
-      const link = JSON.parse(getRes.body);
-      if (link.deleted_at) {
-        // Already soft-deleted — skip to permanent delete
-      } else {
-        // Soft-delete first
-        http.del(`${BASE_URL}/api/v1/links/${code}`, null, {
-          headers: AUTH_HEADERS,
-        });
-      }
+  for (const code of ownedCodes) purgeOwnedCode(code, "teardown");
+}
+
+function discoverRunCodes(runTag) {
+  const codes = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const response = getWithRetry(
+      `${BASE_URL}/api/v1/links?tag=${encodeURIComponent(runTag)}&status=all&page=${page}&size=100`
+    );
+    if (response.status !== 200) {
+      cleanupErrors.add(1);
+      console.error(`cleanup discovery: HTTP ${response.status}`);
+      return codes;
     }
 
-    // Step 2: permanent delete
-    http.del(`${BASE_URL}/api/v1/links/${code}/permanent`, null, {
-      headers: AUTH_HEADERS,
-    });
+    try {
+      const body = JSON.parse(response.body);
+      for (const link of body.data || []) codes.push(link.code);
+      totalPages = body.pagination?.total_pages || 1;
+    } catch {
+      cleanupErrors.add(1);
+      console.error("cleanup discovery: invalid list response");
+      return codes;
+    }
+    page += 1;
+  } while (page <= totalPages);
+
+  return codes;
+}
+
+function getWithRetry(url) {
+  let response;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    response = http.get(url, { headers: AUTH_HEADERS });
+    if (response.status !== 429 && response.status < 500) return response;
+    if (attempt < 4) sleep(2 ** attempt);
+  }
+  return response;
+}
+
+function deleteWithRetry(url) {
+  let response;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    response = http.del(url, null, { headers: AUTH_HEADERS });
+    if (response.status !== 429 && response.status < 500) return response;
+    if (attempt < 4) sleep(2 ** attempt);
+  }
+  return response;
+}
+
+function purgeOwnedCode(code, reason) {
+  const softDelete = deleteWithRetry(`${BASE_URL}/api/v1/links/${code}`);
+  deleteLatency.add(softDelete.timings.duration);
+  if (softDelete.status !== 204 && softDelete.status !== 404) {
+    cleanupErrors.add(1);
+    console.error(`cleanup (${reason}): soft-delete ${code} failed with HTTP ${softDelete.status}`);
+    return;
+  }
+
+  const permanentDelete = deleteWithRetry(`${BASE_URL}/api/v1/links/${code}/permanent`);
+  deleteLatency.add(permanentDelete.timings.duration);
+  if (permanentDelete.status !== 204 && permanentDelete.status !== 404) {
+    cleanupErrors.add(1);
+    console.error(`cleanup (${reason}): permanent delete ${code} failed with HTTP ${permanentDelete.status}`);
   }
 }

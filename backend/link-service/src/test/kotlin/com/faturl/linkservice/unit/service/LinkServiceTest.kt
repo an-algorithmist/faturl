@@ -99,7 +99,9 @@ class LinkServiceTest {
             assertTrue(isNew)
             assertEquals(code, response.code)
             assertEquals("https://new-example.com/path", response.longUrl)
-            verify { outboxRepository.save(match { it.eventType == "link.lifecycle" }) }
+            val outbox = slot<Outbox>()
+            verify(exactly = 1) { outboxRepository.save(capture(outbox)) }
+            assertLifecyclePayload(outbox.captured, "created", "created_at")
         }
 
         @Test
@@ -162,7 +164,9 @@ class LinkServiceTest {
 
             assertNotNull(link.deletedAt)
             assertFalse(link.isActive)
-            verify { outboxRepository.save(match { it.eventType == "link.lifecycle" }) }
+            val outbox = slot<Outbox>()
+            verify(exactly = 1) { outboxRepository.save(capture(outbox)) }
+            assertLifecyclePayload(outbox.captured, "binned", "deleted_at")
         }
 
         @Test
@@ -191,6 +195,9 @@ class LinkServiceTest {
 
             assertNull(result.deletedAt)
             assertTrue(result.isActive)
+            val outbox = slot<Outbox>()
+            verify(exactly = 1) { outboxRepository.save(capture(outbox)) }
+            assertLifecyclePayload(outbox.captured, "restored", "restored_at")
         }
 
         @Test
@@ -203,5 +210,33 @@ class LinkServiceTest {
                 service.restoreLink(link.code, userId)
             }
         }
+    }
+
+    @Nested
+    inner class PermanentDeleteLink {
+
+        @Test
+        fun `purges a binned link with canonical event timestamp`() {
+            val userId = UUID.randomUUID()
+            val link = linkFixture(userId).apply { deletedAt = OffsetDateTime.now().minusDays(1) }
+            every { linkRepository.findByCodeAndUserId(link.code, userId) } returns link
+            every { linkTagRepository.deleteByLinkId(link.id) } just Runs
+            every { linkRepository.delete(link) } just Runs
+
+            service.permanentDeleteLink(link.code, userId)
+
+            val outbox = slot<Outbox>()
+            verify(exactly = 1) { outboxRepository.save(capture(outbox)) }
+            assertLifecyclePayload(outbox.captured, "purged", "purged_at")
+        }
+    }
+
+    private fun assertLifecyclePayload(outbox: Outbox, eventType: String, timestampField: String) {
+        assertEquals("link.lifecycle", outbox.eventType)
+        val payload = objectMapper.readTree(outbox.payload)
+        assertEquals(eventType, payload["event_type"].asText())
+        assertEquals(payload[timestampField].asText(), payload["occurred_at"].asText())
+        assertDoesNotThrow { OffsetDateTime.parse(payload["occurred_at"].asText()) }
+        assertDoesNotThrow { UUID.fromString(payload["event_id"].asText()) }
     }
 }

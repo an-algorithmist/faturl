@@ -67,8 +67,7 @@ export default function LoginPage() {
         <div className="mb-3 h-24 w-full sm:h-28">
           <TextPressure
             text="FatURL"
-            fontFamily="Compressa VF"
-            fontUrl="https://res.cloudinary.com/dr6lvwubh/raw/upload/v1529908256/CompressaPRO-GX.woff2"
+            fontFamily="Roboto Flex"
             textColor={titleColor}
             width={true}
             weight={true}

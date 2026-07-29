@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.kafka.test.context.EmbeddedKafka
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -37,11 +38,13 @@ import org.testcontainers.utility.DockerImageName
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
+@EmbeddedKafka(partitions = 1, topics = ["link.clicked", "link.lifecycle"])
 @ActiveProfiles("test")
 class AnalyticsControllerIntegrationTest {
 
@@ -116,8 +119,8 @@ class AnalyticsControllerIntegrationTest {
             jsonPath("$.code") { value(code) }
             jsonPath("$.total_clicks") { value(100) }
             jsonPath("$.unique_clicks") { value(60) }
-            jsonPath("$.period.from") { value(from.toString()) }
-            jsonPath("$.period.to") { value(to.toString()) }
+            jsonPath("$.period.from") { value(from.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)) }
+            jsonPath("$.period.to") { value(to.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)) }
             jsonPath("$.top_referrers[0].referrer") { value("https://google.com") }
         }
     }
