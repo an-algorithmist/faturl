@@ -92,6 +92,16 @@ http:
         - internal-ip-allowlist
       service: link-service-svc    # reaches link-service only from inside Docker network
 
+    # ── PRIORITY 95 — redirect-service: GET /health (must beat frontend catch-all)
+    redirect-health:
+      rule: "Method(`GET`) && Path(`/health`)"
+      entryPoints:
+        - web
+      priority: 95
+      middlewares:
+        - cors
+      service: redirect-service-svc
+
     # ── PRIORITY 90 — redirect-service: GET /preview/{code} ──────────────────
     redirect-preview:
       rule: "PathRegexp(`^/preview/[A-Za-z0-9]{8}$`)"

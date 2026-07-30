@@ -2,7 +2,7 @@
  * TextPressure.tsx
  * Responsibility : Interactive text that scales/warps characters based on cursor proximity
  * Pattern used   : Canvas-free, DOM-based variable font animation
- * Dependencies   : None (uses variable font loaded via @font-face)
+ * Dependencies   : A variable font with wght and wdth axes
  * Source         : react-bits (https://reactbits.dev/text-animations/text-pressure)
  */
 
@@ -21,6 +21,7 @@ interface TextPressureProps {
   scale?: boolean
   textColor?: string
   strokeColor?: string
+  strokeWidth?: number
   className?: string
   minFontSize?: number
 }
@@ -48,8 +49,8 @@ const debounce = (func: (...args: unknown[]) => void, delay: number) => {
 
 export default function TextPressure({
   text = 'Compressa',
-  fontFamily = 'Compressa VF',
-  fontUrl = 'https://res.cloudinary.com/dr6lvwubh/raw/upload/v1529908256/CompressaPRO-GX.woff2',
+  fontFamily = 'Roboto Flex',
+  fontUrl = 'https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap',
   width = true,
   weight = true,
   italic = true,
@@ -59,11 +60,12 @@ export default function TextPressure({
   scale = false,
   textColor = '#FFFFFF',
   strokeColor = '#FF0000',
+  strokeWidth = 2,
   className = '',
   minFontSize = 24,
 }: TextPressureProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const titleRef = useRef<HTMLDivElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const spansRef = useRef<(HTMLSpanElement | null)[]>([])
 
   const mouseRef = useRef({ x: 0, y: 0 })
@@ -90,8 +92,8 @@ export default function TextPressure({
     window.addEventListener('touchmove', handleTouchMove, { passive: true })
 
     if (containerRef.current) {
-      const { left, top, width: w, height } = containerRef.current.getBoundingClientRect()
-      mouseRef.current.x = left + w / 2
+      const { left, top, width, height } = containerRef.current.getBoundingClientRect()
+      mouseRef.current.x = left + width / 2
       mouseRef.current.y = top + height / 2
       cursorRef.current.x = mouseRef.current.x
       cursorRef.current.y = mouseRef.current.y
@@ -181,17 +183,7 @@ export default function TextPressure({
   const styleElement = useMemo(() => {
     return (
       <style>{`
-        @font-face {
-          font-family: '${fontFamily}';
-          src: url('${fontUrl}');
-          font-style: normal;
-        }
-
-        .text-pressure-flex {
-          display: flex;
-          justify-content: center;
-        }
-
+        @import url('${fontUrl}');
         .text-pressure-stroke span {
           position: relative;
           color: ${textColor};
@@ -203,41 +195,30 @@ export default function TextPressure({
           top: 0;
           color: transparent;
           z-index: -1;
-          -webkit-text-stroke-width: 3px;
+          -webkit-text-stroke-width: ${strokeWidth}px;
           -webkit-text-stroke-color: ${strokeColor};
-        }
-
-        .text-pressure-title {
-          color: ${textColor};
         }
       `}</style>
     )
-  }, [fontFamily, fontUrl, textColor, strokeColor])
-
-  const dynamicClassName = [
-    className,
-    flex ? 'text-pressure-flex' : '',
-    stroke ? 'text-pressure-stroke' : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
+  }, [fontUrl, textColor, strokeColor, strokeWidth])
 
   return (
-    <div
-      ref={containerRef}
-      style={{ position: 'relative', width: '100%', height: '100%' }}
-    >
+    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-transparent">
       {styleElement}
-      <div
+      <h1
         ref={titleRef}
-        className={dynamicClassName}
+        className={`text-pressure-title ${className} ${
+          flex ? 'flex justify-between' : ''
+        } ${stroke ? 'text-pressure-stroke' : ''} text-center uppercase`}
         style={{
           fontFamily,
-          fontSize: `${fontSize}px`,
+          fontSize,
           lineHeight,
-          transform: `scaleY(${scaleY})`,
+          transform: `scale(1, ${scaleY})`,
           transformOrigin: 'center top',
-          whiteSpace: 'nowrap',
+          margin: 0,
+          fontWeight: 100,
+          color: stroke ? undefined : textColor,
         }}
       >
         {chars.map((char, i) => (
@@ -247,15 +228,12 @@ export default function TextPressure({
               spansRef.current[i] = el
             }}
             data-char={char}
-            style={{
-              display: 'inline-block',
-              color: stroke ? undefined : textColor,
-            }}
+            className="inline-block"
           >
             {char}
           </span>
         ))}
-      </div>
+      </h1>
     </div>
   )
 }

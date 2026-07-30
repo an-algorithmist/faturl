@@ -300,6 +300,7 @@ class LinkServiceImpl(
             "event_type" to eventType,
             "code" to code,
             "user_id" to userId.toString(),
+            "occurred_at" to timestamp.toString(),
             timestampFieldName(eventType) to timestamp.toString()
         )
         if (eventType == "created" && longUrl != null) {

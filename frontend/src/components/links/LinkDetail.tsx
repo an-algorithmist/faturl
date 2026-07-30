@@ -16,12 +16,13 @@ interface LinkDetailProps {
 }
 
 export default function LinkDetail({ item, clickCount }: LinkDetailProps) {
+  const status = resolveStatus(item, clickCount)
   const navigate = useNavigate()
 
   return (
     <section className="animate-fade-in">
       <div className="flex flex-wrap gap-2 mb-6">
-        <RouterLink to="/app/links" className="btn-ghost">
+        <RouterLink to={item.deleted_at ? '/app/links/bin' : '/app/links'} className="btn-ghost">
           ← Back
         </RouterLink>
         {!item.deleted_at && (
@@ -58,9 +59,7 @@ export default function LinkDetail({ item, clickCount }: LinkDetailProps) {
           </DetailRow>
 
           <DetailRow label="Status">
-            <span className={item.deleted_at ? 'badge-danger' : item.is_active ? 'badge-success' : 'badge-warning'}>
-              {item.deleted_at ? 'In bin' : item.is_active ? 'Active' : 'Disabled'}
-            </span>
+            <span className={status.className}>{status.label}</span>
           </DetailRow>
 
           <DetailRow label="Password protected">
@@ -98,4 +97,16 @@ function DetailRow({ label, children, full }: { label: string; children: React.R
       <dd className="text-sm">{children}</dd>
     </div>
   )
+}
+
+function resolveStatus(item: Link, clickCount?: number | null): { label: string; className: string } {
+  if (item.deleted_at) return { label: 'In bin', className: 'badge-danger' }
+  if (!item.is_active) return { label: 'Disabled', className: 'badge-warning' }
+  if (item.expires_at && new Date(item.expires_at) <= new Date()) {
+    return { label: 'Expired', className: 'badge-danger' }
+  }
+  if (item.max_clicks != null && clickCount != null && clickCount >= item.max_clicks) {
+    return { label: 'Click limit reached', className: 'badge-danger' }
+  }
+  return { label: 'Active', className: 'badge-success' }
 }

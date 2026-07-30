@@ -5,7 +5,7 @@ import { formatDate } from '../../lib/utils'
 import type { ApiError } from '../../types'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ThemeToggle from '../../components/common/ThemeToggle'
-import Button from '../../components/ui/Button'
+import { buttonClassName } from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 
 interface ErrorPageProps {
@@ -134,21 +134,23 @@ export default function LinkPreviewPage() {
 
             <div className="flex flex-col gap-2">
               {preview.is_password_protected ? (
-                <RouterLink to={`/app/unlock/${preview.code}`} style={{ textDecoration: 'none' }}>
-                  <Button variant="primary" size="lg" className="w-full justify-between">
-                    <span>Unlock and visit</span>
-                    <ArrowRight size={15} />
-                  </Button>
+                <RouterLink
+                  to={`/app/unlock/${preview.code}`}
+                  className={buttonClassName({ variant: 'primary', size: 'lg', className: 'w-full justify-between' })}
+                >
+                  <span>Unlock and visit</span>
+                  <ArrowRight size={15} />
                 </RouterLink>
               ) : (
-                <a href={`/${preview.code}`} style={{ textDecoration: 'none' }}>
-                  <Button variant="primary" size="lg" className="w-full justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <ExternalLink size={14} />
-                      Visit link
-                    </span>
-                    <span className="text-xs opacity-70">(counts as a click)</span>
-                  </Button>
+                <a
+                  href={`/${preview.code}`}
+                  className={buttonClassName({ variant: 'primary', size: 'lg', className: 'w-full justify-between' })}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <ExternalLink size={14} />
+                    Visit link
+                  </span>
+                  <span className="text-xs opacity-70">(counts as a click)</span>
                 </a>
               )}
             </div>

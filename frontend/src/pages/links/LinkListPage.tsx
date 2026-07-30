@@ -20,6 +20,15 @@ import Input from '../../components/ui/Input'
 import Button from '../../components/ui/Button'
 import Select from '../../components/ui/Select'
 
+const enumParam = <T extends string>(value: string | null, values: readonly T[], fallback: T): T =>
+  value != null && values.includes(value as T) ? (value as T) : fallback
+
+const positiveIntParam = (value: string | null, fallback: number, max?: number): number => {
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < 1 || (max != null && parsed > max)) return fallback
+  return parsed
+}
+
 export default function LinkListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [pendingDeleteCode, setPendingDeleteCode] = useState<string | null>(null)
@@ -27,11 +36,11 @@ export default function LinkListPage() {
   const params: LinkListParams = {
     q: searchParams.get('q') ?? undefined,
     tag: searchParams.get('tag') ?? undefined,
-    status: (searchParams.get('status') as LinkStatus | null) ?? LinkStatus.Active,
-    page: Number(searchParams.get('page') ?? '1'),
-    size: Number(searchParams.get('size') ?? '20'),
-    sort: (searchParams.get('sort') as SortField | null) ?? SortField.CreatedAt,
-    order: (searchParams.get('order') as SortOrder | null) ?? SortOrder.Desc,
+    status: enumParam(searchParams.get('status'), Object.values(LinkStatus), LinkStatus.Active),
+    page: positiveIntParam(searchParams.get('page'), 1),
+    size: positiveIntParam(searchParams.get('size'), 20, 100),
+    sort: enumParam(searchParams.get('sort'), Object.values(SortField), SortField.CreatedAt),
+    order: enumParam(searchParams.get('order'), Object.values(SortOrder), SortOrder.Desc),
   }
 
   const { data, isLoading, isError, error } = useLinks(params)
@@ -42,26 +51,36 @@ export default function LinkListPage() {
   const { data: clickCountsData } = useBatchClickCounts(codes)
   const clickCounts = clickCountsData?.click_counts ?? {}
 
-  const updateParam = (key: string, value: string | undefined) => {
+  const updateParams = (updates: Record<string, string | undefined>, resetPage = true) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
-      if (value) {
-        next.set(key, value)
-      } else {
-        next.delete(key)
+      for (const [key, value] of Object.entries(updates)) {
+        if (value) {
+          next.set(key, value)
+        } else {
+          next.delete(key)
+        }
       }
-      if (key !== 'page') {
+      if (resetPage) {
         next.set('page', '1')
       }
       return next
     })
   }
 
+  const updateParam = (key: string, value: string | undefined) =>
+    updateParams({ [key]: value }, key !== 'page')
+
   const handleDelete = (code: string) => {
     if (!window.confirm(`Move link ${code} to the bin?`)) return
     setPendingDeleteCode(code)
     deleteMutation.mutate(code, {
-      onSuccess: () => toast.success(`Link ${code} moved to bin`),
+      onSuccess: () => {
+        toast.success(`Link ${code} moved to bin`)
+        if ((data?.data.length ?? 0) === 1 && (params.page ?? 1) > 1) {
+          updateParam('page', String((params.page ?? 1) - 1))
+        }
+      },
       onError: () => toast.error('Failed to delete link'),
       onSettled: () => setPendingDeleteCode(null),
     })
@@ -121,8 +140,7 @@ export default function LinkListPage() {
               value={`${params.sort}:${params.order}`}
               onChange={(e) => {
                 const [sort, order] = e.target.value.split(':')
-                updateParam('sort', sort)
-                updateParam('order', order)
+                updateParams({ sort, order })
               }}
               aria-label="Sort"
               className="text-xs"

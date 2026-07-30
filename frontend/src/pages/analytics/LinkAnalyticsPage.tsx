@@ -19,7 +19,7 @@ import AnalyticsReferrersTable from '../../components/analytics/AnalyticsReferre
 import AnalyticsLocationsTable from '../../components/analytics/AnalyticsLocations'
 import AnalyticsDevicesTables from '../../components/analytics/AnalyticsDevices'
 import AnalyticsUtmTable from '../../components/analytics/AnalyticsUtm'
-import Button from '../../components/ui/Button'
+import { buttonClassName } from '../../components/ui/Button'
 import Select from '../../components/ui/Select'
 import Input from '../../components/ui/Input'
 
@@ -66,10 +66,12 @@ export default function LinkAnalyticsPage() {
     <div className="flex flex-col gap-5 animate-fade-up">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <RouterLink to={`/app/links/${safeCode}`} style={{ textDecoration: 'none' }}>
-            <Button variant="ghost" size="icon" aria-label="Back to link">
-              <ArrowLeft size={15} />
-            </Button>
+          <RouterLink
+            to={`/app/links/${safeCode}`}
+            className={buttonClassName({ variant: 'ghost', size: 'icon' })}
+            aria-label="Back to link"
+          >
+            <ArrowLeft size={15} />
           </RouterLink>
           <div>
             <div className="flex items-center gap-2">

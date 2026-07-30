@@ -3,7 +3,7 @@
 A URL shortener built as three microservices behind a single Traefik gateway.
 
 ```
-browser → Traefik :80
+browser → Traefik localhost:8088 (container :80)
             ├── /{code}               → redirect-service  :8081  (Go)
             ├── /api/v1/links/**      → link-service       :8082  (Kotlin / Spring Boot)
             ├── /api/v1/analytics/**  → analytics-service  :8083  (Kotlin / Spring Boot)
@@ -56,18 +56,25 @@ faturl/
 cp .env.example .env
 ```
 
-Open `.env` and replace every `change_me_*` value with a real secret.
-The two values that need a specific format are:
+Open `.env` and replace every `change_me_*` value with a real secret. Also replace
+the sample `SNOWFLAKE_SECRET_KEY`; its checked-in `0x`-prefixed value is not accepted
+by the current parser. The two values that need a specific format are:
+
+Generate literal assignments, then paste the output into `.env`. Do not paste shell
+command substitutions such as `$(...)` into the dotenv file; Compose does not execute
+them.
 
 ```bash
-# 47-bit hex — anti-enumeration XOR key for Snowflake IDs
-SNOWFLAKE_SECRET_KEY=$(python3 -c "import secrets; print(hex(secrets.randbits(47)))")
+# 47-bit hex without a 0x prefix — anti-enumeration XOR key for Snowflake IDs
+python3 -c 'import secrets; print(f"SNOWFLAKE_SECRET_KEY={secrets.randbits(47):x}")'
 
 # 64-char random hex — shared secret for /internal/* calls between services
-INTERNAL_SHARED_SECRET=$(python3 -c "import secrets; print(secrets.token_hex(32))")
+python3 -c 'import secrets; print(f"INTERNAL_SHARED_SECRET={secrets.token_hex(32)}")'
 ```
 
-You can leave `KAFKA_CLUSTER_ID` as-is; it only needs to be stable across restarts of the same cluster.
+`KAFKA_CLUSTER_ID` is present in `.env.example`, but the current Compose service does
+not pass it into the Kafka container. Kafka's persisted state is instead stored in the
+`kafka_data` volume.
 
 ---
 
@@ -94,7 +101,9 @@ cp ~/Downloads/GeoLite2-City.mmdb \
 docker compose up -d
 ```
 
-This starts 10 containers. First boot takes 3–5 minutes because:
+This defines 11 default containers: 10 long-running containers plus the one-shot
+`kafka-init` container. First boot duration depends on image pulls, network speed,
+and the Docker build cache because:
 - Gradle downloads dependencies and compiles the Kotlin services
 - Keycloak imports the `faturl` realm on startup
 - **`kafka-init`** runs `infra/kafka/create-topics.sh` automatically after Kafka is healthy — it creates the required topics (`link.clicked`, `link.lifecycle`, `link.updated`, and their DLQs), then exits
@@ -116,32 +125,40 @@ docker compose logs -f
 docker compose ps
 ```
 
-All containers should show `healthy` or `running`. The expected startup order is:
+All long-running containers should show `healthy` or `running`, and `kafka-init`
+should show `exited (0)`. Compose starts independent services concurrently; the
+important dependency ordering is:
 
 ```
-postgresql / timescaledb / redis  →  kafka  →  kafka-init (exits 0)
-                                             →  keycloak
-                                             →  link-service
-                                             →  redirect-service
-                                             →  analytics-service
-                                             →  frontend
-                                             →  traefik
+postgresql (healthy) → keycloak → link-service
+timescaledb (healthy)             → analytics-service
+redis (healthy)                   → link-service / redirect-service
+kafka (healthy)      → kafka-init (exits 0), all backend services
+
+frontend starts independently; Traefik starts after the three backend service
+containers have started, but does not wait for all of them to become healthy.
 ```
 
 Quick smoke test:
 
 ```bash
-# Traefik health
-curl -s http://localhost/health          # redirect-service
+# Redirect service through Traefik
+curl -fsS http://localhost:8088/health | python3 -m json.tool
 
-# link-service
-curl -s http://localhost:8082/actuator/health | python3 -m json.tool
+# link-service (its port is not published on the host)
+docker compose exec -T link-service \
+  wget -qO- http://127.0.0.1:8082/actuator/health | python3 -m json.tool
 
-# analytics-service
-curl -s http://localhost:8083/actuator/health | python3 -m json.tool
+# analytics-service (its port is not published on the host)
+docker compose exec -T analytics-service \
+  wget -qO- http://127.0.0.1:8083/actuator/health | python3 -m json.tool
 
-# Keycloak
-curl -s http://localhost:8080/realms/faturl | python3 -m json.tool
+# Keycloak realm metadata
+curl -fsS http://localhost:8088/realms/faturl | python3 -m json.tool
+
+# Confirm the one-shot topic initializer succeeded
+docker compose ps --all
+docker compose logs --no-color kafka-init
 ```
 
 ---
@@ -156,7 +173,7 @@ curl -s http://localhost:8080/realms/faturl | python3 -m json.tool
 | `http://localhost:8088/api/v1/links` | link-service | Requires JWT (via Traefik) |
 | `http://localhost:8088/api/v1/analytics` | analytics-service | Requires JWT (via Traefik) |
 | `http://localhost:8080` | Keycloak | Admin console (direct) |
-| `http://localhost:8090` | Traefik dashboard | Local dev only |
+| `http://localhost:8090` | Traefik dashboard port mapping | Local dev only; the current static config does not attach `api@internal` to the custom `:8090` entrypoint, so the dashboard may be unavailable until that routing is corrected |
 | `localhost:5434` | PostgreSQL | link_db + keycloak_db |
 | `localhost:5433` | TimescaleDB | analytics_db |
 | `localhost:6380` | Redis | |
@@ -179,7 +196,7 @@ curl -s http://localhost:8080/realms/faturl | python3 -m json.tool
 3. Switch realm to **faturl** (top-left dropdown)
 4. Go to **Users → Add user**, fill in username + email, hit **Create**
 5. Go to the **Credentials** tab → **Set password** (disable "Temporary")
-6. Go to **Role mappings → Assign role** → select `user`
+6. Confirm the `user` realm role is present. The imported realm configures it as a default role, so new users normally receive it automatically.
 
 Now open the app at <http://localhost:8088/app> and log in.
 
@@ -187,27 +204,43 @@ Now open the app at <http://localhost:8088/app> and log in.
 
 ## Local Frontend Development (hot-reload)
 
-Run the Vite dev server against the Dockerised backend:
+Run the Vite dev server against the Dockerised backend. Vite reads environment
+variables from the frontend working directory, not the root `.env`, so provide
+the required values explicitly. Port 3000 is selected because it is allowed by
+the current Traefik CORS policy; Vite's default would otherwise be 5173.
 
 ```bash
 cd frontend
-npm install        # first time only
-npm run dev        # starts at http://localhost:3000
+npm ci             # first time, and whenever package-lock.json changes
+VITE_API_BASE_URL=http://localhost:8088 \
+VITE_KEYCLOAK_URL=http://localhost:8088 \
+VITE_KEYCLOAK_REALM=faturl \
+VITE_KEYCLOAK_CLIENT_ID=faturl-spa \
+npm run dev -- --port 3000
 ```
 
-The Vite dev server is already allowed in the Traefik CORS policy, so API calls to `http://localhost` work without proxy config.
+The Vite dev server is allowed by the Traefik CORS policy, so it can call the
+gateway at `http://localhost:8088` without a Vite proxy.
 
 ---
 
 ## Local Backend Development
 
-Each service can be run standalone outside Docker. Use the `.env.example` in each service directory as a starting point.
+Each service can be run standalone outside Docker, but none of the applications
+automatically loads a shell-style `.env` file. Export the variables in the shell
+or pass them to the command. When using the Compose infrastructure from the host,
+use PostgreSQL `:5434`, TimescaleDB `:5433`, Redis `:6380`, Kafka `:9092`, and
+Keycloak `:8080`. The service-local `.env.example` files are illustrative and
+must be reconciled with these Compose ports, credentials, and JDBC URL formats.
 
 ### redirect-service (Go)
 
 ```bash
 cd backend/redirect-service
-cp .env.example .env   # edit as needed
+LINKS_DB_URL='postgres://link_user:<LINK_DB_PASSWORD>@localhost:5434/link_db?sslmode=disable' \
+REDIS_URL='redis://:<REDIS_PASSWORD>@localhost:6380/0' \
+KAFKA_BOOTSTRAP_SERVERS='localhost:9092' \
+SERVER_PORT=8081 \
 go run ./cmd/server
 ```
 
@@ -215,7 +248,16 @@ go run ./cmd/server
 
 ```bash
 cd backend/link-service
-cp .env.example .env
+DATABASE_URL='jdbc:postgresql://localhost:5434/link_db?stringtype=unspecified' \
+DATABASE_USER='link_user' \
+DATABASE_PASSWORD='<LINK_DB_PASSWORD>' \
+REDIS_URL='redis://:<REDIS_PASSWORD>@localhost:6380/0' \
+KAFKA_BOOTSTRAP_SERVERS='localhost:9092' \
+KEYCLOAK_JWKS_URI='http://localhost:8080/realms/faturl/protocol/openid-connect/certs' \
+KEYCLOAK_ISSUER_URI='http://localhost:8088/realms/faturl' \
+SNOWFLAKE_SECRET_KEY='<HEX_WITHOUT_0x>' \
+INTERNAL_SHARED_SECRET='<SHARED_SECRET>' \
+BASE_URL='http://localhost:8088' \
 ./gradlew bootRun
 ```
 
@@ -223,7 +265,15 @@ cp .env.example .env
 
 ```bash
 cd backend/analytics-service
-cp .env.example .env
+DATABASE_URL='jdbc:postgresql://localhost:5433/analytics_db' \
+DATABASE_USER='tsdb_user' \
+DATABASE_PASSWORD='<TIMESCALE_PASSWORD>' \
+KAFKA_BOOTSTRAP_SERVERS='localhost:9092' \
+KEYCLOAK_JWKS_URI='http://localhost:8080/realms/faturl/protocol/openid-connect/certs' \
+KEYCLOAK_ISSUER_URI='http://localhost:8088/realms/faturl' \
+INTERNAL_SECRET='<SHARED_SECRET>' \
+LINK_SERVICE_BASE_URL='http://localhost:8082' \
+PORT=8083 \
 ./gradlew bootRun
 ```
 
@@ -250,7 +300,9 @@ cd backend/link-service       # or backend/analytics-service
 ./gradlew test
 ```
 
-Integration tests use Testcontainers — Docker must be running.
+The Kotlin integration tests use Testcontainers, so Docker must be running. The
+Go tests are unit/handler tests and do not require Docker. The frontend currently
+has type-check and build scripts but no automated test script.
 
 ---
 
@@ -264,7 +316,8 @@ The stack includes an optional **Prometheus + Grafana + Loki** observability sui
 docker compose --profile observability up -d
 ```
 
-This adds 4 containers to the default 10:
+This adds four long-running containers to the default ten long-running containers
+(15 containers are defined in total when the exited `kafka-init` container is included):
 
 | Container | Purpose | Port |
 |-----------|---------|------|
@@ -370,9 +423,10 @@ The `.mmdb` file was not found at startup. Copy the file and restart the analyti
 docker compose restart analytics-service
 ```
 
-**Port conflict on :80 or :8080**
+**Port conflict on :8088 or :8080**
 
-Stop any local Nginx, Apache, or other Keycloak instance, then re-run `docker compose up -d`.
+Stop the process using the conflicting host port, or change the corresponding
+host-side mapping in `docker-compose.yml`, then re-run `docker compose up -d`.
 
 **`docker compose` command not found**
 

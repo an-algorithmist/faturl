@@ -128,6 +128,8 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
     patch:
       tags: [Links]
       summary: Partially update a link
@@ -162,6 +164,8 @@ paths:
           $ref: '#/components/responses/UnprocessableEntityError'
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
+        '500':
+          $ref: '#/components/responses/InternalError'
     delete:
       tags: [Links]
       summary: Soft-delete (bin) a link
@@ -173,6 +177,8 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/links/{code}/restore:
     parameters:
       - $ref: '#/components/parameters/CodeParam'
@@ -195,6 +201,8 @@ paths:
           $ref: '#/components/responses/NotFoundError'
         '422':
           $ref: '#/components/responses/UnprocessableEntityError'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/links/{code}/permanent:
     parameters:
       - $ref: '#/components/parameters/CodeParam'
@@ -213,6 +221,8 @@ paths:
           $ref: '#/components/responses/NotFoundError'
         '422':
           $ref: '#/components/responses/UnprocessableEntityError'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/links/bin:
     delete:
       tags: [Links]
@@ -235,6 +245,8 @@ paths:
                 $ref: '#/components/schemas/EmptyBinResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /internal/links/owners:
     get:
       tags: [Internal]
@@ -262,6 +274,8 @@ paths:
                 $ref: '#/components/schemas/PagedInternalOwnerResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /actuator/health:
     get:
       tags: [Observability]
@@ -281,6 +295,7 @@ paths:
       tags: [Observability]
       summary: Prometheus metrics
       operationId: actuatorPrometheus
+      security: []
       responses:
         '200':
           description: Prometheus exposition format
@@ -288,8 +303,6 @@ paths:
             text/plain:
               schema:
                 type: string
-        '401':
-          $ref: '#/components/responses/UnauthorizedError'
 components:
   securitySchemes:
     bearerAuth:
@@ -401,7 +414,6 @@ components:
         long_url:
           type: string
           format: uri
-          nullable: true
         expires_at:
           type: string
           format: date-time

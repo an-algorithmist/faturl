@@ -21,6 +21,8 @@ export interface ApiError {
   message: string
   statusCode: number
   errors?: Record<string, string[]>
+  existing_code?: string
+  current_click_count?: number
 }
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
