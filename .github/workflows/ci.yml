@@ -44,6 +44,10 @@ jobs:
         with:
           gradle-version: "8.6"
       - name: Test (Testcontainers uses the runner's Docker)
+        # Testcontainers 1.21.x speaks Docker API 1.32, which current Docker
+        # engines reject. Force a supported API version until it is upgraded.
+        env:
+          JAVA_TOOL_OPTIONS: -Dapi.version=1.44
         run: gradle test --no-daemon
 
   frontend:
