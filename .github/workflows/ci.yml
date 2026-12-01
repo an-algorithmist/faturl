@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  redirect-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/redirect-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/redirect-service/go.mod
+          cache-dependency-path: backend/redirect-service/go.sum
+      - run: go vet ./...
+      - run: go test ./...
+
+  kotlin-services:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [link-service, analytics-service]
+    defaults:
+      run:
+        working-directory: backend/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # gradle-wrapper.jar is git-ignored in this repo, so use an installed Gradle
+      # at the version pinned in gradle-wrapper.properties.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.6"
+      - name: Test (Testcontainers uses the runner's Docker)
+        # Testcontainers 1.21.x speaks Docker API 1.32, which current Docker
+        # engines reject. Force a supported API version until it is upgraded.
+        env:
+          JAVA_TOOL_OPTIONS: -Dapi.version=1.44
+        run: gradle test --no-daemon
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
