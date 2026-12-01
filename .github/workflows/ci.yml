@@ -38,9 +38,13 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # gradle-wrapper.jar is git-ignored in this repo, so use an installed Gradle
+      # at the version pinned in gradle-wrapper.properties.
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.6"
       - name: Test (Testcontainers uses the runner's Docker)
-        run: ./gradlew test --no-daemon
+        run: gradle test --no-daemon
 
   frontend:
     runs-on: ubuntu-latest
